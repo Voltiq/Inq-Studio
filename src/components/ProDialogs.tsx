@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { BadgeCheck, CircleAlert, CircleCheck, FileKey, FolderOpen, Image as ImageIcon, PenLine, ShieldAlert, ShieldCheck, ShieldQuestion, Stamp } from "lucide-react";
 import { Modal } from "./ui/Modal";
@@ -1063,7 +1063,7 @@ export function SignaturesDialog({
                 )}
                 <dt>{t("Details")}</dt>
                 <dd>
-                  {[s.field, s.subFilter, s.digest, s.timestamped ? t("timestamped by an authority") : t("time from the signer's clock")].filter(Boolean).join(" · ")}
+                  {[s.field, s.subFilter, s.digest, s.timestamped ? t("timestamped by an authority") : t("time from the signer's clock"), s.ltv ? t("long-term validation data embedded") : ""].filter(Boolean).join(" · ")}
                   {s.digest === "SHA-1" || s.digest === "MD5" ? t(" — this digest is no longer considered secure") : ""}
                 </dd>
               </dl>
@@ -1087,7 +1087,62 @@ export function SignaturesDialog({
   );
 }
 
-type Corner = "bottom-right" | "bottom-left" | "top-right" | "top-left";
+type Corner = "bottom-right" | "bottom-left" | "top-right" | "top-left" | "drawn";
+
+/** A pad to draw a handwritten signature on with the mouse or a pen. */
+function SignaturePad({ strokes, onChange }: { strokes: [number, number][][]; onChange: (s: [number, number][][]) => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef<[number, number][] | null>(null);
+  const W = 420;
+  const H = 120;
+  const paint = (all: [number, number][][]) => {
+    const c = ref.current;
+    const ctx = c?.getContext("2d");
+    if (!c || !ctx) return;
+    ctx.clearRect(0, 0, W, H);
+    ctx.strokeStyle = "#1a2673";
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    for (const s of all) {
+      if (!s.length) continue;
+      ctx.beginPath();
+      ctx.moveTo(s[0][0], s[0][1]);
+      for (const p of s.length > 1 ? s.slice(1) : [[s[0][0] + 0.1, s[0][1]] as [number, number]]) ctx.lineTo(p[0], p[1]);
+      ctx.stroke();
+    }
+  };
+  useEffect(() => paint(strokes));
+  const at = (e: React.PointerEvent): [number, number] => {
+    const r = ref.current!.getBoundingClientRect();
+    return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H];
+  };
+  return (
+    <div className="signature-pad">
+      <canvas
+        ref={ref}
+        width={W}
+        height={H}
+        aria-label={t("Draw your signature here")}
+        onPointerDown={(e) => {
+          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+          drawing.current = [at(e)];
+          paint([...strokes, drawing.current]);
+        }}
+        onPointerMove={(e) => {
+          if (!drawing.current) return;
+          drawing.current.push(at(e));
+          paint([...strokes, drawing.current]);
+        }}
+        onPointerUp={() => {
+          if (drawing.current) onChange([...strokes, drawing.current]);
+          drawing.current = null;
+        }}
+      />
+      {!strokes.length && <span className="signature-pad-hint">{t("Draw your signature here")}</span>}
+    </div>
+  );
+}
 
 export function SignDialog({
   pages,
@@ -1096,6 +1151,9 @@ export function SignDialog({
   field,
   signed,
   hasPath,
+  area,
+  picking,
+  onPickArea,
   onSign,
   onClose,
 }: {
@@ -1106,6 +1164,11 @@ export function SignDialog({
   field: string | null;
   signed: boolean;
   hasPath: boolean;
+  /** A box drawn on a page for the visible signature. */
+  area: { page: number; rect: Rect } | null;
+  /** The box is being drawn: the dialog steps aside and keeps what was entered. */
+  picking: boolean;
+  onPickArea: () => void;
   onSign: (identity: IdentityRef, options: SignOptions, saveAs: boolean) => Promise<boolean>;
   onClose: () => void;
 }) {
@@ -1121,7 +1184,12 @@ export function SignDialog({
   const [location, setLocation] = useState("");
   const [visible, setVisible] = useState(!field);
   const [page, setPage] = useState(String(current + 1));
-  const [corner, setCorner] = useState<Corner>("bottom-right");
+  const [corner, setCorner] = useState<Corner>(area ? "drawn" : "bottom-right");
+  const [ltv, setLtv] = useState(true);
+  const [ink, setInk] = useState<[number, number][][]>([]);
+  useEffect(() => {
+    if (area) setCorner("drawn");
+  }, [area]);
   const [copy, setCopy] = useState(!hasPath);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1170,7 +1238,9 @@ export function SignDialog({
 
   const chosen = source === "store" ? ids?.find((i) => i.thumbprint === thumb) ?? null : source === "file" ? fileId : null;
   const rect = (): Rect | null => {
-    if (!visible || field || !pageSize) return null;
+    if (!visible || field) return null;
+    if (corner === "drawn") return area?.rect ?? null;
+    if (!pageSize) return null;
     const [w, h, m] = [200, 64, 36];
     const x = corner.endsWith("right") ? pageSize.w - m - w : m;
     const y = corner.startsWith("top") ? pageSize.h - m - h : m;
@@ -1181,12 +1251,15 @@ export function SignDialog({
     setBusy(true);
     setError(null);
     const identity: IdentityRef = source === "store" ? { kind: "store", thumbprint: thumb } : { kind: "file", path, password };
-    const p = Math.min(pages, Math.max(1, parseInt(page, 10) || 1)) - 1;
-    const ok = await onSign(identity, { reason, location, contact: "", page: p, rect: rect(), field, timestampUrl: "" }, copy);
+    const p = corner === "drawn" && area ? area.page : Math.min(pages, Math.max(1, parseInt(page, 10) || 1)) - 1;
+    const ok = await onSign(identity, { reason, location, contact: "", page: p, rect: rect(), field, timestampUrl: "", ltv, ink: visible && !field ? ink : [] }, copy);
     setBusy(false);
     if (ok) onClose();
   };
+  const drawnMissing = visible && !field && corner === "drawn" && !area;
   const freshProblem = !fresh.name.trim() ? t("Enter your name.") : fresh.password.length < 4 ? t("Choose a password of at least four characters.") : fresh.password !== fresh.password2 ? t("The passwords differ.") : null;
+
+  if (picking) return null;
 
   return (
     <Modal
@@ -1204,7 +1277,7 @@ export function SignDialog({
               {t("Create digital ID…")}
             </Button>
           ) : (
-            <Button appearance="primary" iconBefore={PenLine} loading={busy} disabled={!chosen || chosen.expired} onClick={sign}>
+            <Button appearance="primary" iconBefore={PenLine} loading={busy} disabled={!chosen || chosen.expired || drawnMissing} onClick={sign}>
               {copy ? t("Sign and save as…") : t("Sign and save")}
             </Button>
           )}
@@ -1315,23 +1388,53 @@ export function SignDialog({
               <>
                 <Toggle label={t("Show the signature on a page")} description={t("Your name, the date and the reason in a box. Without it the signature is invisible but just as valid.")} checked={visible} onChange={setVisible} />
                 {visible && (
-                  <div className="row">
-                    <TextField label={t("Page")} value={page} mono onChange={(e) => setPage(e.target.value.replace(/\D/g, ""))} />
-                    <Select<Corner>
-                      label={t("Position")}
-                      value={corner}
-                      onChange={setCorner}
-                      options={[
-                        { value: "bottom-right", label: t("Bottom right") },
-                        { value: "bottom-left", label: t("Bottom left") },
-                        { value: "top-right", label: t("Top right") },
-                        { value: "top-left", label: t("Top left") },
-                      ]}
-                    />
-                  </div>
+                  <>
+                    <div className="row">
+                      {corner !== "drawn" && <TextField label={t("Page")} value={page} mono onChange={(e) => setPage(e.target.value.replace(/\D/g, ""))} />}
+                      <Select<Corner>
+                        label={t("Position")}
+                        value={corner}
+                        onChange={setCorner}
+                        options={[
+                          { value: "drawn", label: t("Drawn on the page") },
+                          { value: "bottom-right", label: t("Bottom right") },
+                          { value: "bottom-left", label: t("Bottom left") },
+                          { value: "top-right", label: t("Top right") },
+                          { value: "top-left", label: t("Top left") },
+                        ]}
+                      />
+                      {corner === "drawn" && (
+                        <Button iconBefore={PenLine} onClick={onPickArea}>
+                          {area ? t("Draw again…") : t("Draw the box…")}
+                        </Button>
+                      )}
+                    </div>
+                    {corner === "drawn" && (
+                      <p className="is-muted" style={note}>
+                        {area ? t("A box on page {0}.", area.page + 1) : t("Drag out the box where the signature goes, on any page.")}
+                      </p>
+                    )}
+                    <div>
+                      <div className="pad-head">
+                        <span className="field-label">{t("Handwritten signature (optional)")}</span>
+                        {ink.length > 0 && (
+                          <Button appearance="subtle" spacing="compact" onClick={() => setInk([])}>
+                            {t("Clear")}
+                          </Button>
+                        )}
+                      </div>
+                      <SignaturePad strokes={ink} onChange={setInk} />
+                    </div>
+                  </>
                 )}
               </>
             )}
+            <Toggle
+              label={t("Add long-term validation data")}
+              description={t("Embeds the certificates and their revocation lists, fetched from the issuers, so the signature can still be checked after the certificate expires. Needs an internet connection.")}
+              checked={ltv}
+              onChange={setLtv}
+            />
             <Toggle label={t("Save the signed document as a copy")} checked={copy} disabled={!hasPath} onChange={setCopy} />
             <p className="is-muted" style={note}>
               {signed

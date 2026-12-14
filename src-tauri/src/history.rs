@@ -107,7 +107,7 @@ impl Render {
     /// Serialises the whole document.
     pub fn full(doc: &mut Document, generation: u64) -> Result<Render, String> {
         let mut bytes = Vec::new();
-        doc.save_to(&mut bytes).map_err(err)?;
+        crate::lazy::with_bodies(doc, |d| d.save_to(&mut bytes)).map_err(err)?;
         Render::from_bytes(bytes, generation)
     }
 
@@ -133,7 +133,10 @@ impl Render {
                 Some(obj) => {
                     entries.push((id.0, id.1, Some(out.len())));
                     write!(out, "{} {} obj\n", id.0, id.1).map_err(err)?;
-                    Writer::write_object(out, obj).map_err(err)?;
+                    match obj {
+                        Object::Stream(s) if crate::lazy::is_lazy(obj) => Writer::write_object(out, &Object::Stream(crate::lazy::with_body(s).into_owned())).map_err(err)?,
+                        _ => Writer::write_object(out, obj).map_err(err)?,
+                    }
                     out.extend_from_slice(b"\nendobj\n");
                 }
                 None => entries.push((id.0, id.1, None)),

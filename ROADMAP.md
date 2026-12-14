@@ -290,12 +290,20 @@ streams — real, selectable, searchable text, not a patch painted over the page
 ### Not in 1.0
 - [ ] **Code signing** of the installer: needs a code-signing certificate, which the project does not have.
       Until then Windows SmartScreen warns on first install (*More info › Run anyway*)
-- [ ] **End-to-end UI tests** that drive the real app: the interface tests run against the stand-in engine,
-      and the interface was checked by eye in the browser preview, but nothing clicks through the desktop
-      build automatically
-- [ ] **Lazy object loading** for very large files (needs a different parser front end)
-- [ ] Signatures: long-term validation data, and placing a visible signature by drawing it
-- [ ] German for every engine message: errors with file-specific details still appear in English
+- [x] **End-to-end UI tests** that drive the real app (1.9): `npm run e2e` starts the built app with a sample
+      PDF and drives it through its window (WebView2's debugging port and Playwright): the tour, opening from
+      the command line, rewriting a line by double-click, undo and redo, dragging with snapping, highlighting,
+      saving and reading the file back, settings and manual, signing with long-term validation. CI runs them
+      on every push
+- [x] **Lazy object loading** for very large files (1.9), as far as the PDF library allows: it still parses
+      every object on opening, but large image bodies stay in the file's bytes and are read only when needed
+      (decoding, writing), instead of being held three or four times; the renderer starts from the file itself
+      instead of a fresh serialisation. True on-demand parsing would need a different parser front end
+- [x] Signatures: long-term validation data (PAdES B-LT: certificates and revocation lists in a Document
+      Security Store) and placing a visible signature by drawing its box on the page, with an optional
+      handwritten signature (1.9)
+- [x] Every engine message translated (German, Spanish, French), with file-specific details put back in; a
+      test fails when the engine gains a sentence without translations (1.9)
 
 ### Known limits of v1.0
 - The language applies when the app starts; changing it in Settings takes effect at the next start

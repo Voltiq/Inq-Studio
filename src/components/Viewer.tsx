@@ -90,6 +90,7 @@ export function Viewer({
   showLineBoxes,
   snap,
   join,
+  pickArea,
   fonts,
   selection,
   onSelect,
@@ -123,6 +124,8 @@ export function Viewer({
   snap: boolean;
   /** Join a line dropped at the end or start of another into one line. */
   join: boolean;
+  /** While set, a box dragged out on a page is handed to it (page index, user-space rectangle). */
+  pickArea?: ((page: number, rect: Rect) => void) | null;
   fonts: FontSummary[] | null;
   selection: Selection;
   onSelect: (s: Selection) => void;
@@ -330,6 +333,7 @@ export function Viewer({
                 showLineBoxes={showLineBoxes}
                 snap={snap}
                 join={join}
+                pickArea={pickArea}
                 fonts={fonts}
                 selection={selection}
                 onSelect={onSelect}
@@ -428,6 +432,7 @@ function PageView({
   showLineBoxes,
   snap,
   join,
+  pickArea,
   fonts,
   selection,
   onSelect,
@@ -455,6 +460,8 @@ function PageView({
   snap: boolean;
   /** Join a line dropped at the end or start of another into one line. */
   join: boolean;
+  /** While set, a box dragged out on a page is handed to it (page index, user-space rectangle). */
+  pickArea?: ((page: number, rect: Rect) => void) | null;
   fonts: FontSummary[] | null;
   selection: Selection;
   onSelect: (s: Selection) => void;
@@ -694,6 +701,8 @@ function PageView({
     [snapBoxes, snap, vp],
   );
   /** Where a moved line can snap: other lines' left edges and baselines, and the ends it can join. */
+  /** The last press on a line, to tell a double-click from the start of a drag. */
+  const lastPress = useRef<{ id: number; at: number } | null>(null);
   const snapTargets = useRef<{ box: SnapBox; targets: SnapBox[]; left: number; base: number; joins: { id: number; before: boolean; x: number; base: number }[] } | null>(null);
   /** The line the dragged one will join when dropped here. */
   const [joinTo, setJoinTo] = useState<{ id: number; before: boolean } | null>(null);
@@ -963,6 +972,7 @@ function PageView({
         <div key={i} className={cx("search-hit", h.current && "is-current")} style={{ left: h.r[0], top: h.r[1], width: h.r[2], height: h.r[3] }} />
       ))}
 
+      {pickArea && vp && <PickLayer vp={vp} onPick={(r) => pickArea(index, r)} />}
       {guides.map((g, i) => (
         <div
           key={i}
@@ -1041,6 +1051,19 @@ function PageView({
                     if (e.shiftKey || e.ctrlKey || e.metaKey) {
                       const ids = sel && !stale ? sel.lines.map((x) => x.id) : [];
                       selectLines(ids.includes(l.id) ? ids.filter((x) => x !== l.id) : [...ids, l.id]);
+                      return;
+                    }
+                    // A second press on the same line, quickly, is a double-click. The browser would send the
+                    // dblclick to the layer that captured the pointer for dragging, so it is recognised here.
+                    const now = performance.now();
+                    const last = lastPress.current;
+                    lastPress.current = { id: l.id, at: now };
+                    if (last && last.id === l.id && now - last.at < 450 && l.editable) {
+                      lastPress.current = null;
+                      // No mouse-down after this press: it would take the focus from the editor that opens now.
+                      e.preventDefault();
+                      const block = text.blocks[l.block];
+                      selectLines([l.id], block && block.lines.length > 1 ? "block" : "line");
                       return;
                     }
                     if (!isSel) {
@@ -1508,6 +1531,43 @@ export function LockedNotice({ text }: { text: string }) {
     <div className="notice is-warning">
       <Lock size={14} aria-hidden="true" />
       <span>{text}</span>
+    </div>
+  );
+}
+
+/** A layer over a page on which a box is dragged out (for a visible signature). */
+function PickLayer({ vp, onPick }: { vp: PageViewport; onPick: (r: Rect) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const at = (e: React.PointerEvent) => {
+    const r = ref.current!.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  return (
+    <div
+      ref={ref}
+      className="pick-layer"
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        const [x, y] = at(e);
+        setBox({ x0: x, y0: y, x1: x, y1: y });
+      }}
+      onPointerMove={(e) => {
+        if (!box) return;
+        const [x, y] = at(e);
+        setBox({ ...box, x1: x, y1: y });
+      }}
+      onPointerUp={() => {
+        const b = box;
+        setBox(null);
+        if (!b || Math.abs(b.x1 - b.x0) < 12 || Math.abs(b.y1 - b.y0) < 8) return;
+        const p = vp.convertToPdfPoint(Math.min(b.x0, b.x1), Math.max(b.y0, b.y1)) as number[];
+        const q = vp.convertToPdfPoint(Math.max(b.x0, b.x1), Math.min(b.y0, b.y1)) as number[];
+        onPick([Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]);
+      }}
+    >
+      {box && <div className="drag-rect" style={{ left: Math.min(box.x0, box.x1), top: Math.min(box.y0, box.y1), width: Math.abs(box.x1 - box.x0), height: Math.abs(box.y1 - box.y0) }} />}
     </div>
   );
 }

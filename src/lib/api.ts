@@ -492,6 +492,8 @@ export interface SigInfo {
   trust: "trusted" | "untrusted" | "expired" | "revoked" | "unknown";
   trustDetail: string;
   timestamped: boolean;
+  /** The document carries long-term validation data. */
+  ltv: boolean;
   problem: string;
 }
 
@@ -531,6 +533,10 @@ export interface SignOptions {
   rect: Rect | null;
   field: string | null;
   timestampUrl: string;
+  /** Embed long-term validation data (certificates and revocation lists) after signing. */
+  ltv?: boolean;
+  /** A handwritten signature: strokes of points (pixels of the drawing pad, y downwards). */
+  ink?: [number, number][][];
 }
 
 /** Header values travel percent-encoded. */

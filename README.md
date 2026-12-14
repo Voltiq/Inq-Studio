@@ -59,6 +59,14 @@ Interface tests:
 npm test
 ```
 
+End-to-end tests: they start the built app with a sample PDF and drive it through its window (WebView2's
+debugging port and Playwright), each run with a fresh profile, beside any window that is already open:
+
+```bash
+npx tauri build --no-bundle
+npm run e2e
+```
+
 Build an installer:
 
 ```bash

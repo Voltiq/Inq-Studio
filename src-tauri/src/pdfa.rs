@@ -1061,6 +1061,10 @@ pub fn convert(doc: &mut Document, level: Level) -> Result<Vec<String>, String> 
     // LZW streams are stored again with Flate.
     let mut relzw = 0;
     for o in doc.objects.values_mut() {
+        if matches!(o, Object::Stream(s) if filters(&s.dict).iter().any(|f| f == b"LZWDecode")) {
+            // Re-encoding needs the body itself.
+            crate::lazy::fill_object(o);
+        }
         if let Object::Stream(s) = o {
             if filters(&s.dict).iter().any(|f| f == b"LZWDecode") && s.decompress().is_ok() {
                 let _ = s.compress();

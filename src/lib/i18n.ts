@@ -47,15 +47,8 @@ export function t(text: string, ...args: (string | number | null | undefined)[])
   return args.length ? found.replace(/\{(\d+)\}/g, (_, i) => String(args[Number(i)] ?? "")) : found;
 }
 
-/**
- * Text that comes from the engine (errors, notices, history labels). The
- * engine writes English; sentences the table knows are shown translated,
- * with their numbers and names put back in.
- */
-export function te(text: string): string {
-  if (language === "en" || !text) return text;
-  const direct = tables[language][text];
-  if (direct) return direct;
+/** A sentence from the engine with numbers and quoted names as placeholders, if the table knows it. */
+function byNumbers(text: string): string | null {
   // "Deleted 3 pages" matches the key "Deleted {0} pages": numbers and quoted names are placeholders.
   const args: string[] = [];
   const key = text.replace(/“[^”]*”|\d+(?:[.,]\d+)?/g, (m) => {
@@ -63,7 +56,70 @@ export function te(text: string): string {
     return `{${args.length - 1}}`;
   });
   const found = tables[language][key];
-  return found ? found.replace(/\{(\d+)\}/g, (_, i) => args[Number(i)] ?? "") : text;
+  return found ? found.replace(/\{(\d+)\}/g, (_, i) => args[Number(i)] ?? "") : null;
+}
+
+/** For each language: the table's sentences with placeholders, as patterns, the most specific first. */
+const patterns = new Map<Language, { re: RegExp; order: number[]; out: string }[]>();
+
+function patternsOf(l: Language) {
+  let list = patterns.get(l);
+  if (list) return list;
+  list = Object.entries(tables[l])
+    .filter(([en]) => /\{\d+\}/.test(en))
+    .map(([en, out]) => {
+      const order: number[] = [];
+      const source = en
+        .split(/(\{\d+\})/)
+        .map((part) => {
+          const m = /^\{(\d+)\}$/.exec(part);
+          if (!m) return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          order.push(Number(m[1]));
+          return "(.+?)";
+        })
+        .join("");
+      // Longer fixed text first: "Edit text {0}" before "Edit {0}".
+      return { re: new RegExp(`^${source}$`, "s"), order, out, fixed: en.replace(/\{\d+\}/g, "").length };
+    })
+    .sort((a, b) => b.fixed - a.fixed)
+    .map(({ re, order, out }) => ({ re, order, out }));
+  patterns.set(l, list);
+  return list;
+}
+
+/** A detail of an engine sentence: translated when the table knows it, part by part when it is a list. */
+function detail(value: string): string {
+  const one = (v: string) => tables[language][v] ?? byNumbers(v);
+  const whole = one(value);
+  if (whole) return whole;
+  if (value.includes(", ")) return value.split(", ").map((p) => one(p) ?? p).join(", ");
+  return value;
+}
+
+/**
+ * Text that comes from the engine (errors, notices, history labels). The
+ * engine writes English; sentences the table knows are shown translated, with
+ * their numbers, names and details put back in. Details that are themselves
+ * sentences the table knows ("page 3", "3 pages", "One character") are
+ * translated as well; technical details (a library's error) stay as they are.
+ */
+export function te(text: string): string {
+  if (language === "en" || !text) return text;
+  const direct = tables[language][text];
+  if (direct) return direct;
+  const numbered = byNumbers(text);
+  if (numbered) return numbered;
+  for (const p of patternsOf(language)) {
+    const m = p.re.exec(text);
+    if (!m) continue;
+    const args: string[] = [];
+    p.order.forEach((index, k) => {
+      const value = m[k + 1];
+      args[index] = detail(value);
+    });
+    return p.out.replace(/\{(\d+)\}/g, (_, i) => args[Number(i)] ?? "");
+  }
+  return text;
 }
 
 /** "3 pages" in the language in use. `word` is the English singular. */

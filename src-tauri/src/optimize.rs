@@ -57,6 +57,7 @@ pub struct Report {
 /// The size a full save of `doc` has.
 pub fn saved_size(doc: &Document, compact: bool) -> usize {
     let mut d = doc.clone();
+    crate::lazy::fill_all(&mut d);
     d.prune_objects();
     d.compress();
     let mut buf = Vec::new();
@@ -316,6 +317,8 @@ fn discard_extras(doc: &mut Document, report: &mut Report) {
 }
 
 pub fn optimize(doc: &mut Document, opts: &Options) -> Result<Report, String> {
+    // Resampling and merging work on the images themselves.
+    crate::lazy::fill_all(doc);
     let mut report = Report { size_before: saved_size(doc, false), ..Default::default() };
     if opts.image_dpi >= 20.0 {
         downsample_images(doc, opts, &mut report);

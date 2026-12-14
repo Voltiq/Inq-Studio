@@ -170,9 +170,17 @@ de Windows y no tienen nada que ver con el idioma de la interfaz de Inq Studio.
 - **Crear una**: una ID autofirmada, guardada como `.pfx`. Demuestra que un documento no ha cambiado desde
   que lo firmó, pero no quién es usted — para eso necesita un certificado de un servicio de confianza.
 
-Una firma puede mostrarse en una página (nombre, fecha, motivo) o ser invisible. Con un **servidor de
+Una firma puede mostrarse en una página (nombre, fecha, motivo) o ser invisible. Para una visible, elija una
+esquina de la página, o *Dibujado en la página* y arrastre el recuadro donde irá, en cualquier página.
+También puede dibujar su firma manuscrita en el panel del diálogo; aparece junto a su nombre. Con un **servidor de
 sellado de tiempo** indicado en Ajustes, la firma lleva además la hora de una autoridad de sellado de
 tiempo, lo que permite seguir comprobándola cuando su certificado caduca.
+
+**Añadir datos de validación a largo plazo** (activado de forma predeterminada) incrusta los certificados de
+su firma y de la autoridad de sellado de tiempo, y sus listas de revocación obtenidas de los emisores (PAdES
+B-LT). Así, quien compruebe la firma encuentra en el archivo lo que de otro modo tendría que obtener, algo
+que años después quizá ya no sea posible. Necesita conexión a internet; el diálogo de firmas indica cuándo un
+documento contiene esos datos.
 
 Al firmar se guarda el documento. Los cambios posteriores se añaden al final del archivo, así que la firma
 sigue siendo válida y muestra que se añadió algo después de ella.
@@ -214,7 +222,6 @@ las actualizaciones y dónde está el archivo de registro. Sus documentos perman
 no sube nada. Las únicas conexiones que hace son la búsqueda de una versión nueva al iniciar y, si indica
 uno, el servidor de sellado de tiempo — que recibe un hash, nunca el documento.
 
-Algunos mensajes del motor PDF (ciertos errores y avisos) aún aparecen en inglés.
 
 ## Cuando algo va mal
 

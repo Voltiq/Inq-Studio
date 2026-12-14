@@ -46,3 +46,15 @@ jobs:
       - name: Build the app (no installer)
         # Proves the whole app compiles in release mode, without signing anything.
         run: npx tauri build --no-bundle
+
+      - name: End-to-end tests
+        # Starts the build above with a sample PDF and drives it through its window.
+        run: npm run e2e
+
+      - name: Keep screenshots of failed end-to-end tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failures
+          path: e2e-failure-*.png
+          if-no-files-found: ignore

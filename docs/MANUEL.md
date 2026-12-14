@@ -180,9 +180,18 @@ modules linguistiques de Windows, sans rapport avec la langue de l’interface d
   changé depuis que vous l’avez signé, mais pas qui vous êtes — pour cela, il faut un certificat d’un
   service de confiance.
 
-Une signature peut être affichée sur une page (nom, date, motif) ou être invisible. Avec un **serveur
+Une signature peut être affichée sur une page (nom, date, motif) ou être invisible. Pour une signature
+visible, choisissez un coin de la page, ou *Tracé sur la page* et tracez le cadre où elle ira, sur n’importe
+quelle page. Vous pouvez aussi dessiner votre signature manuscrite sur la zone du dialogue ; elle apparaît à
+côté de votre nom. Avec un **serveur
 d’horodatage** indiqué dans les Réglages, la signature porte en plus l’heure d’une autorité d’horodatage, ce
 qui la garde vérifiable après l’expiration de votre certificat.
+
+**Ajouter les données de validation à long terme** (activé par défaut) incorpore les certificats de votre
+signature et de l’autorité d’horodatage, ainsi que leurs listes de révocation récupérées auprès des émetteurs
+(PAdES B-LT). Les vérificateurs trouvent alors dans le fichier ce qu’ils devraient sinon aller chercher, ce
+qui, des années plus tard, ne sera peut-être plus possible. Une connexion internet est nécessaire ; le dialogue
+des signatures indique quand un document contient ces données.
 
 La signature enregistre le document. Les modifications ultérieures sont ajoutées à la fin du fichier ; la
 signature reste donc valide et montre que quelque chose a été ajouté après elle.
@@ -225,7 +234,6 @@ ordinateur : Inq Studio n’envoie rien. Les seules connexions qu’il établit 
 version au démarrage et, si vous en indiquez un, le serveur d’horodatage — qui reçoit une empreinte, jamais
 le document.
 
-Certains messages du moteur PDF (quelques erreurs et avis) apparaissent encore en anglais.
 
 ## Quand quelque chose ne va pas
 

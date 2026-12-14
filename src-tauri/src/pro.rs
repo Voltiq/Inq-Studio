@@ -343,14 +343,23 @@ pub async fn doc_sign(store: State<'_, Store>, id: u32, identity: sign::Identity
                     _ => store::full_bytes(&mut out, &Protection::None, &None, false)?.0,
                 };
                 let tsa = options.timestamp_url.trim().to_string();
+                let mut value: Vec<u8> = Vec::new();
                 let signed = sign::finish(bytes, |a, b| {
                     let cms = signer(a, b)?;
-                    if tsa.is_empty() {
-                        Ok(cms)
-                    } else {
-                        sign::timestamp(cms, &tsa)
-                    }
+                    let cms = if tsa.is_empty() { cms } else { sign::timestamp(cms, &tsa)? };
+                    value = cms.clone();
+                    Ok(cms)
                 })?;
+                // Long-term validation: the chains and their revocation lists, appended after the signature.
+                let signed = if options.ltv {
+                    let data = sign::validation_data(&value);
+                    if !data.missing.is_empty() {
+                        crate::log::write("info", &format!("no revocation list for: {}", data.missing.join(", ")));
+                    }
+                    sign::add_validation_data(signed, &data)?
+                } else {
+                    signed
+                };
                 store::write_safely(&target, &signed)?;
                 // The document in memory becomes exactly what the file holds, value included.
                 let reread = store::load_bytes(&signed, None)?;

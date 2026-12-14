@@ -31,3 +31,6 @@ test-data/
 
 # pdf.js assets copied by vite.config.ts
 public/pdfjs/
+
+# End-to-end test failures
+e2e-failure-*.png

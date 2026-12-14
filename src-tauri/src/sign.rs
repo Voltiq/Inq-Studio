@@ -61,6 +61,8 @@ pub struct SigInfo {
     pub trust_detail: String,
     /// The signature carries a timestamp from a timestamp authority.
     pub timestamped: bool,
+    /// The document carries long-term validation data (a Document Security Store).
+    pub ltv: bool,
     /// Why it could not be checked, in words.
     pub problem: String,
 }
@@ -229,8 +231,15 @@ fn revision_at(file: &[u8], end: usize) -> (usize, usize) {
 }
 
 /// The signatures of a document, checked against the file as it is on disk.
+/// Whether the document carries validation data: certificates or revocation information in a Document Security Store.
+pub fn has_validation_data(doc: &Document) -> bool {
+    let Some(dss) = doc.catalog().ok().and_then(|c| c.get(b"DSS").ok()).and_then(|o| dict(doc, o)) else { return false };
+    [&b"Certs"[..], b"CRLs", b"OCSPs"].iter().any(|k| get_array(doc, dss, k).map(|a| !a.is_empty()).unwrap_or(false))
+}
+
 pub fn list(doc: &Document, file: Option<&[u8]>) -> Vec<SigInfo> {
     let mut out = Vec::new();
+    let ltv = has_validation_data(doc);
     for raw in signed_fields(doc) {
         let d = &raw.dict;
         let sub_filter = get_name(doc, d, b"SubFilter").unwrap_or_default();
@@ -252,6 +261,7 @@ pub fn list(doc: &Document, file: Option<&[u8]>) -> Vec<SigInfo> {
             trust: "unknown".into(),
             revision: 1,
             revisions: 1,
+            ltv,
             ..Default::default()
         };
         let range = byte_range(doc, d);
@@ -300,6 +310,53 @@ pub struct SignOptions {
     pub field: Option<String>,
     /// RFC 3161 timestamp authority to get a timestamp from; empty for none.
     pub timestamp_url: String,
+    /// Embed long-term validation data (certificates and revocation lists) after signing.
+    pub ltv: bool,
+    /// A handwritten signature drawn with the mouse: strokes of points (any unit, y downwards).
+    pub ink: Vec<Vec<[f32; 2]>>,
+}
+
+/// Certificates and revocation lists for long-term validation (PAdES B-LT).
+#[derive(Default, Debug, Clone)]
+pub struct Validation {
+    /// DER certificates: the signer's chain and the timestamp authority's.
+    pub certs: Vec<Vec<u8>>,
+    /// DER revocation lists, one for each certificate that has one.
+    pub crls: Vec<Vec<u8>>,
+    /// Certificates whose revocation list could not be fetched, by name.
+    pub missing: Vec<String>,
+}
+
+/// Appends long-term validation data to a signed file as an incremental
+/// update: a Document Security Store (ISO 32000-2, 12.8.4.3) holding the
+/// certificates and revocation lists. The signature stays valid, since it
+/// covers the file as it was, and checkers find in the file what they would
+/// otherwise have to fetch (and, years later, no longer could).
+pub fn add_validation_data(signed: Vec<u8>, data: &Validation) -> Result<Vec<u8>, String> {
+    if data.certs.is_empty() && data.crls.is_empty() {
+        return Ok(signed);
+    }
+    let base = crate::store::load_bytes(&signed, None)?;
+    let mut doc = base.clone();
+    let root = doc.trailer.get(b"Root").and_then(Object::as_reference).map_err(err)?;
+    let existing = doc.get_dictionary(root).ok().and_then(|c| c.get(b"DSS").ok()).and_then(|o| dict(&doc, o)).cloned().unwrap_or_default();
+    let mut dss = existing.clone();
+    let mut add = |doc: &mut Document, key: &str, items: &[Vec<u8>]| {
+        let mut list: Vec<Object> = get_array(doc, &existing, key.as_bytes()).cloned().unwrap_or_default();
+        for item in items {
+            let mut s = Stream::new(dictionary! {}, item.clone());
+            let _ = s.compress();
+            list.push(Object::Reference(doc.add_object(s)));
+        }
+        if !list.is_empty() {
+            dss.set(key, list);
+        }
+    };
+    add(&mut doc, "Certs", &data.certs);
+    add(&mut doc, "CRLs", &data.crls);
+    let dss_id = doc.add_object(dss);
+    doc.get_dictionary_mut(root).map_err(err)?.set("DSS", Object::Reference(dss_id));
+    crate::store::incremental_bytes(&(std::sync::Arc::new(signed), base), &doc)
 }
 
 fn win_ansi(text: &str) -> Vec<u8> {
@@ -325,25 +382,62 @@ fn helv_width(text: &str, bold: bool, size: f32) -> f32 {
 }
 
 /// The picture of a visible signature: the signer's name, then the facts.
-fn appearance(doc: &mut Document, w: f32, h: f32, name: &str, lines: &[String]) -> ObjectId {
+/// A handwritten signature, fitted into (x, y, w, h) of an appearance (y upwards), as stroked paths.
+fn ink_ops(ink: &[Vec<[f32; 2]>], x: f32, y: f32, w: f32, h: f32) -> Vec<u8> {
+    let pts: Vec<[f32; 2]> = ink.iter().flatten().copied().collect();
+    if pts.is_empty() || w <= 0.0 || h <= 0.0 {
+        return Vec::new();
+    }
+    let (x0, x1) = pts.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0])));
+    let (y0, y1) = pts.iter().fold((f32::MAX, f32::MIN), |(a, b), p| (a.min(p[1]), b.max(p[1])));
+    let (dw, dh) = ((x1 - x0).max(1.0), (y1 - y0).max(1.0));
+    let k = (w / dw).min(h / dh);
+    // Centred in the area, the same scale across and down.
+    let (ox, oy) = (x + (w - dw * k) / 2.0, y + (h - dh * k) / 2.0);
+    let at = |p: &[f32; 2]| (ox + (p[0] - x0) * k, oy + (y1 - p[1]) * k);
+    let mut c = format!("q 0.1 0.15 0.45 RG {:.2} w 1 J 1 j\n", (h * 0.035).clamp(0.6, 2.2)).into_bytes();
+    for stroke in ink.iter().filter(|s| !s.is_empty()) {
+        let (sx, sy) = at(&stroke[0]);
+        c.extend(format!("{sx:.2} {sy:.2} m ").bytes());
+        if stroke.len() == 1 {
+            c.extend(format!("{:.2} {sy:.2} l ", sx + 0.1).bytes());
+        }
+        for p in &stroke[1..] {
+            let (px, py) = at(p);
+            c.extend(format!("{px:.2} {py:.2} l ").bytes());
+        }
+        c.extend(b"S\n");
+    }
+    c.extend(b"Q\n");
+    c
+}
+
+fn appearance(doc: &mut Document, w: f32, h: f32, name: &str, lines: &[String], ink: &[Vec<[f32; 2]>]) -> ObjectId {
     let font = |base: &str| dictionary! { "Type" => "Font", "Subtype" => "Type1", "BaseFont" => base, "Encoding" => "WinAnsiEncoding" };
     let (regular, bold) = (doc.add_object(font("Helvetica")), doc.add_object(font("Helvetica-Bold")));
     let pad = (h * 0.1).clamp(2.0, 6.0);
+    let drawn = ink.iter().any(|s| !s.is_empty());
+    // With a drawn signature, it takes the left half and the words the right.
+    let text_x = if drawn { w * 0.5 } else { 0.0 };
+    let text_w = w - text_x;
     let rows = lines.len() as f32 + 1.6;
     let mut small = ((h - 2.0 * pad) / (rows * 1.25)).clamp(4.0, 9.0);
     let widest = lines.iter().map(|l| helv_width(l, false, 1.0)).fold(0.0f32, f32::max);
-    if widest * small > w - 2.0 * pad {
-        small = ((w - 2.0 * pad) / widest).max(3.0);
+    if widest * small > text_w - 2.0 * pad {
+        small = ((text_w - 2.0 * pad) / widest).max(3.0);
     }
     let mut big = small * 1.5;
     let name_w = helv_width(name, true, 1.0);
-    if name_w * big > w - 2.0 * pad {
-        big = ((w - 2.0 * pad) / name_w).max(3.0);
+    if name_w * big > text_w - 2.0 * pad {
+        big = ((text_w - 2.0 * pad) / name_w).max(3.0);
     }
     let mut c: Vec<u8> = Vec::new();
     c.extend(format!("q 0.12 0.32 0.78 RG 0.75 w 0.375 0.375 {:.2} {:.2} re S Q\n", w - 0.75, h - 0.75).bytes());
     c.extend(format!("q 0.12 0.32 0.78 rg 0 0 {:.2} {:.2} re f Q\n", pad * 0.6, h).bytes());
-    let x = pad * 1.6;
+    if drawn {
+        c.extend(ink_ops(ink, pad * 1.6, pad, text_x - pad * 2.6, h - pad * 2.0));
+    }
+    let x = text_x + pad * 1.6;
     let mut y = h - pad - big * 0.85;
     c.extend(format!("BT 0.07 0.08 0.1 rg /F2 {big:.2} Tf {x:.2} {y:.2} Td ").bytes());
     c.extend(escaped(&win_ansi(name)));
@@ -474,7 +568,7 @@ pub fn add_signature(doc: &mut Document, opts: &SignOptions, signer: &str, date:
                 lines.push(format!("Location: {}", opts.location.trim()));
             }
             lines.insert(0, "Digitally signed".to_string());
-            appearance(doc, r[2] - r[0], r[3] - r[1], signer, &lines)
+            appearance(doc, r[2] - r[0], r[3] - r[1], signer, &lines, &opts.ink)
         }
         None => doc.add_object(Stream::new(dictionary! { "Type" => "XObject", "Subtype" => "Form", "BBox" => vec![0.into(), 0.into(), 0.into(), 0.into()] }, Vec::new())),
     };
@@ -561,7 +655,7 @@ pub struct NewIdentity {
     pub password: String,
 }
 
-pub use verify::{create_identity, file_identity, sign_with, store_identities, timestamp};
+pub use verify::{create_identity, file_identity, sign_with, store_identities, timestamp, validation_data};
 
 // ---------------------------------------------------------------------------
 // Windows cryptography
@@ -1188,6 +1282,97 @@ mod verify {
         }
     }
 
+    /// The certificates of the signer's chain and of the timestamp authority's
+    /// (from the timestamp token in the signature), and the revocation list of
+    /// every certificate that is not self-signed, fetched from the addresses
+    /// the certificates name. For long-term validation.
+    pub fn validation_data(cms: &[u8]) -> Validation {
+        let mut out = Validation::default();
+        unsafe {
+            let tokens = gather(cms, true, &mut out);
+            for token in tokens {
+                gather(&token, false, &mut out);
+            }
+        }
+        out
+    }
+
+    /// Adds the chain of a CMS message's signer to `out`; returns the timestamp tokens it carries.
+    unsafe fn gather(der: &[u8], detached: bool, out: &mut Validation) -> Vec<Vec<u8>> {
+        let handle = CryptMsgOpenToDecode(ENCODING.0, if detached { CMSG_DETACHED_FLAG } else { 0 }, 0, None, None, None);
+        if handle.is_null() {
+            return Vec::new();
+        }
+        let msg = Msg(handle);
+        if CryptMsgUpdate(msg.0, Some(der), true).is_err() {
+            return Vec::new();
+        }
+        let tokens: Vec<Vec<u8>> = msg_struct(&msg, CMSG_SIGNER_UNAUTH_ATTR_PARAM)
+            .map(|b| attributes(&b).into_iter().filter(|(oid, _)| oid == OID_TIMESTAMP_TOKEN).flat_map(|(_, v)| v).collect())
+            .unwrap_or_default();
+        let Some(cert_info) = msg_struct(&msg, CMSG_SIGNER_CERT_INFO_PARAM) else { return tokens };
+        let Ok(store) = CertOpenStore(CERT_STORE_PROV_MSG, ENCODING, None, CERT_OPEN_STORE_FLAGS(0), Some(msg.0 as *const c_void)) else { return tokens };
+        let store = StoreHandle(store);
+        let found = CertGetSubjectCertificateFromStore(store.0, ENCODING, cert_info.as_ptr() as *const CERT_INFO);
+        if found.is_null() {
+            return tokens;
+        }
+        let cert = Cert(found);
+        match chain_status(cert.0, Some(store.0), None) {
+            Some((_, certs, chain)) => {
+                for c in certs {
+                    take(c, out);
+                }
+                CertFreeCertificateChain(chain);
+            }
+            None => take(cert.0, out),
+        }
+        tokens
+    }
+
+    unsafe fn take(c: *const CERT_CONTEXT, out: &mut Validation) {
+        let der = std::slice::from_raw_parts((*c).pbCertEncoded, (*c).cbCertEncoded as usize).to_vec();
+        if out.certs.contains(&der) {
+            return;
+        }
+        out.certs.push(der);
+        if cert_name(c, CERT_NAME_RDN_TYPE, 0) == cert_name(c, CERT_NAME_RDN_TYPE, CERT_NAME_ISSUER_FLAG) {
+            return; // a root vouches for itself
+        }
+        match revocation_list(c) {
+            Some(crl) if !out.crls.contains(&crl) => out.crls.push(crl),
+            Some(_) => {}
+            None => out.missing.push(cert_name(c, CERT_NAME_SIMPLE_DISPLAY_TYPE, 0)),
+        }
+    }
+
+    /// The certificate's revocation list, from the first web address in its CRL distribution points.
+    unsafe fn revocation_list(c: *const CERT_CONTEXT) -> Option<Vec<u8>> {
+        let mut size = 0u32;
+        CryptGetObjectUrl(URL_OID_CERTIFICATE_CRL_DIST_POINT, c as *const c_void, CRYPT_GET_URL_FROM_EXTENSION, None, &mut size, None, None, None).ok()?;
+        if size == 0 {
+            return None;
+        }
+        let mut buf = vec![0u64; (size as usize).div_ceil(8)];
+        CryptGetObjectUrl(URL_OID_CERTIFICATE_CRL_DIST_POINT, c as *const c_void, CRYPT_GET_URL_FROM_EXTENSION, Some(buf.as_mut_ptr() as *mut CRYPT_URL_ARRAY), &mut size, None, None, None).ok()?;
+        let urls = &*(buf.as_ptr() as *const CRYPT_URL_ARRAY);
+        for i in 0..urls.cUrl as usize {
+            let url = *urls.rgwszUrl.add(i);
+            let text = url.to_string().unwrap_or_default().to_lowercase();
+            if !(text.starts_with("http://") || text.starts_with("https://")) {
+                continue;
+            }
+            let mut obj: *mut c_void = std::ptr::null_mut();
+            if CryptRetrieveObjectByUrlW(PCWSTR(url.0), CONTEXT_OID_CRL, 0, 15_000, &mut obj, None, None, None, None).as_bool() && !obj.is_null() {
+                let crl = obj as *const CRL_CONTEXT;
+                let der = std::slice::from_raw_parts((*crl).pbCrlEncoded, (*crl).cbCrlEncoded as usize).to_vec();
+                let _ = CertFreeCRLContext(Some(crl));
+                return Some(der);
+            }
+        }
+        None
+    }
+
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
     }
@@ -1313,6 +1498,10 @@ mod verify {
 
     pub fn timestamp(_: Vec<u8>, _: &str) -> Result<Vec<u8>, String> {
         Err(ONLY_WINDOWS.into())
+    }
+
+    pub fn validation_data(_: &[u8]) -> Validation {
+        Validation::default()
     }
 
     pub fn file_identity(_: &str, _: &str) -> Result<Identity, String> {

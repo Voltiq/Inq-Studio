@@ -126,6 +126,7 @@ fn is_dct(d: &lopdf::Dictionary) -> bool {
 /// Decodes an image XObject to RGBA, applying its soft mask.
 pub fn decode(doc: &Document, id: ObjectId) -> Result<image::RgbaImage, String> {
     let s = doc.get_object(id).and_then(Object::as_stream).map_err(err)?;
+    let s = crate::lazy::with_body(s);
     let w = s.dict.get(b"Width").ok().and_then(num).unwrap_or(0.0) as u32;
     let h = s.dict.get(b"Height").ok().and_then(num).unwrap_or(0.0) as u32;
     if w == 0 || h == 0 || (w as u64) * (h as u64) > 120_000_000 {
@@ -347,7 +348,7 @@ pub fn extract(doc: &Document, page_id: ObjectId, index: usize) -> Result<(Vec<u
     let id = im.id.ok_or("Inline images cannot be extracted yet.")?;
     let s = doc.get_object(id).and_then(Object::as_stream).map_err(err)?;
     if is_dct(&s.dict) && !s.dict.has(b"SMask") {
-        return Ok((s.content.clone(), "jpg"));
+        return Ok((crate::lazy::with_body(s).content.clone(), "jpg"));
     }
     let img = decode(doc, id)?;
     let mut out = std::io::Cursor::new(Vec::new());

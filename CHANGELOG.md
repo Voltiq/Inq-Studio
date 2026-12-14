@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.9.0 — 2026-12-14
+
+### Added
+- **Long-term validation for signatures** (PAdES B-LT): *Add long-term validation data*, on by default, embeds
+  the certificates of your signature and of the timestamp authority, and their revocation lists fetched from
+  the issuers, so the signature can still be checked after the certificates expire. The signatures dialog
+  notes when a document carries such data.
+- **Drawing a signature's place and the signature itself**: a visible signature can go in a box you drag out
+  on any page (*Drawn on the page*), and you can draw your handwritten signature on a pad in the dialog; it
+  appears beside your name.
+- **Every engine message translated**: errors and notices from the PDF engine, including those with file
+  names, page numbers and other details, now appear in German, Spanish and French. A test fails when the
+  engine gains a sentence without translations.
+- **End-to-end tests**: `npm run e2e` starts the built app with a sample PDF and drives it through its window,
+  from opening and editing to saving and signing. They run on every push.
+
+### Changed
+- **Large files use less memory**: big images stay in the file until they are needed instead of being held
+  three or four times, and pages are first drawn straight from the file.
+
+### Fixed
+- **Double-clicking a selected line** in the desktop window sometimes started a drag instead of opening the
+  line for rewriting.
+
 ## 1.8.0 — 2026-11-23
 
 ### Added

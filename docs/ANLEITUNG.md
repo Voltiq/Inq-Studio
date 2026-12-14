@@ -166,9 +166,17 @@ Windows-Sprachpakete; mit der Sprache der Oberfläche von Inq Studio haben sie n
   Ihrer Signatur nicht verändert wurde, aber nicht, wer Sie sind — dafür braucht es ein Zertifikat eines
   Vertrauensdiensteanbieters.
 
-Eine Signatur kann auf einer Seite sichtbar sein (Name, Datum, Grund) oder unsichtbar. Ist in den
+Eine Signatur kann auf einer Seite sichtbar sein (Name, Datum, Grund) oder unsichtbar. Für eine sichtbare
+wählen Sie eine Ecke der Seite oder *Auf der Seite gezogen* und ziehen das Feld auf einer beliebigen Seite
+auf. Ihre handschriftliche Unterschrift können Sie zudem im Dialog auf die Fläche zeichnen; sie erscheint
+neben Ihrem Namen. Ist in den
 Einstellungen ein **Zeitstempelserver** eingetragen, trägt die Signatur zusätzlich die Zeit eines
 Zeitstempeldienstes; so bleibt sie prüfbar, nachdem Ihr Zertifikat abgelaufen ist.
+
+**Daten zur Langzeitprüfung hinzufügen** (standardmäßig an) bettet die Zertifikate Ihrer Signatur und des
+Zeitstempeldienstes sowie ihre Sperrlisten ein, abgerufen bei den Ausstellern (PAdES B-LT). Prüfprogramme
+finden dann in der Datei, was sie sonst abrufen müssten – was Jahre später womöglich nicht mehr geht. Das
+braucht eine Internetverbindung; der Signaturdialog vermerkt, wenn ein Dokument solche Daten enthält.
 
 Beim Signieren wird das Dokument gespeichert. Spätere Änderungen werden an die Datei angehängt; die
 Signatur bleibt gültig und zeigt, dass nach ihr etwas hinzugekommen ist.
@@ -207,7 +215,6 @@ des Speicherns, der Zeitstempelserver, Updates und der Ort der Protokolldatei. I
 Ihrem Computer: Inq Studio lädt nichts hoch. Die einzigen Verbindungen sind die Prüfung auf eine neue
 Version beim Start und, falls eingetragen, der Zeitstempelserver — der einen Hashwert erhält, nie das Dokument.
 
-Meldungen aus der PDF-Engine (manche Fehlertexte und Hinweise) erscheinen teilweise noch auf Englisch.
 
 ## Wenn etwas nicht klappt
 

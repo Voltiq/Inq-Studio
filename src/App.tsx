@@ -95,6 +95,14 @@ export default function App() {
   const [recent, setRecent] = useState<RecentFile[]>(loadRecent);
   const [showSettings, setShowSettings] = useState(false);
   const [showManual, setShowManual] = useState(false);
+  /** The visible signature's box, drawn on a page while the sign dialog steps aside. */
+  const [signPick, setSignPick] = useState<{ picking: boolean; area: { page: number; rect: Rect } | null }>({ picking: false, area: null });
+  useEffect(() => {
+    if (!signPick.picking) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setSignPick((p) => ({ ...p, picking: false }));
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [signPick.picking]);
   /** A newer version found at start, waiting for the user's answer. */
   const [offered, setOffered] = useState<Update | null>(null);
   /** The tour runs by itself on the first start. */
@@ -1176,6 +1184,7 @@ export default function App() {
                 tool={tool}
                 showLineBoxes={settings.showLineBoxes}
                 snap={settings.snap}
+                pickArea={signPick.picking ? (page, rect) => setSignPick({ picking: false, area: { page, rect } }) : null}
                 join={settings.joinLines}
                 fonts={active.fonts}
                 selection={selection}
@@ -1416,8 +1425,14 @@ export default function App() {
           field={dialog.field}
           signed={active.info.state.signed}
           hasPath={!!active.info.state.path}
+          area={signPick.area}
+          picking={signPick.picking}
+          onPickArea={() => setSignPick((p) => ({ ...p, picking: true }))}
           onSign={signDocument}
-          onClose={() => setDialog(null)}
+          onClose={() => {
+            setDialog(null);
+            setSignPick({ picking: false, area: null });
+          }}
         />
       )}
       {comparing &&
@@ -1442,6 +1457,7 @@ export default function App() {
             />
           );
         })()}
+      {signPick.picking && <div className="pick-banner">{t("Drag out the box where the signature goes. Esc cancels.")}</div>}
       {showManual && <ManualDialog onClose={() => setShowManual(false)} />}
       {offered && !touring && (
         <UpdateDialog

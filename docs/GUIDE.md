@@ -152,9 +152,16 @@ packs and have nothing to do with the language of Inq Studio's interface.
 - **Create one**: a self-signed ID, saved as a `.pfx`. It proves a document has not changed since you signed
   it, but not who you are — for that you need a certificate from a trust service.
 
-A signature can be shown on a page (name, date, reason) or be invisible. With a **timestamp server** set in
+A signature can be shown on a page (name, date, reason) or be invisible. For a visible one, pick a corner
+of a page, or choose *Drawn on the page* and drag out the box where it goes, on any page. You can also draw
+your handwritten signature on the pad in the dialog; it appears beside your name. With a **timestamp server** set in
 Settings, the signature also carries the time from a timestamp authority, which keeps it checkable after
 your certificate expires.
+
+**Add long-term validation data** (on by default) embeds the certificates of your signature and of the
+timestamp authority, and their revocation lists fetched from the issuers (PAdES B-LT). Checkers then find in
+the file what they would otherwise have to fetch, which years later may no longer be possible. It needs an
+internet connection; the signatures dialog notes when a document carries such data.
 
 Signing saves the document. Later changes are appended to the file, so the signature stays valid and shows
 that something was added after it.

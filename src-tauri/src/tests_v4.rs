@@ -881,3 +881,127 @@ fn sharp_recognition_draws_the_text_over_its_repaired_background() {
     assert!((l.chars.last().unwrap() - 60.0).abs() < 0.5, "as wide as the letters in the picture");
     assert_eq!(scan.images.len(), 1, "the repaired background");
 }
+
+#[test]
+fn large_image_bodies_stay_in_the_file_until_needed() {
+    // A page with a 400 x 400 image of noise (it does not compress), saved and opened again.
+    let mut doc = doc_with(&[&[]]);
+    let pid = pages::page_id(&doc, 0).unwrap();
+    let noise = image::RgbaImage::from_fn(400, 400, |x, y| {
+        let v = ((x.wrapping_mul(2654435761) ^ y.wrapping_mul(40503)).wrapping_mul(2246822519) >> 13) as u8;
+        image::Rgba([v, v.wrapping_mul(3), v.wrapping_add(91), 255])
+    });
+    let png = std::env::temp_dir().join(format!("inq-lazy-{}.png", std::process::id()));
+    noise.save(&png).unwrap();
+    images::insert(&mut doc, pid, &png, Some([100.0, 100.0])).unwrap();
+    let _ = std::fs::remove_file(&png);
+    let (bytes, _) = store::full_bytes(&mut doc, &Protection::None, &None, false).unwrap();
+    let loaded = store::load_bytes(&bytes, None).unwrap();
+    let mut open = store::opened(std::env::temp_dir().join("lazy.pdf"), bytes.clone(), loaded, None);
+
+    // The body is left in the file's bytes, in the document and in the copy for incremental saves.
+    let image_id = *open.doc.objects.iter().find(|(_, o)| crate::lazy::is_lazy(o)).expect("a lazy image").0;
+    assert!(open.doc.get_object(image_id).unwrap().as_stream().unwrap().content.is_empty());
+    assert!(crate::lazy::is_lazy(open.base.as_ref().unwrap().1.get_object(image_id).unwrap()));
+    // It still decodes, from the file's bytes.
+    let decoded = images::decode(&open.doc, image_id).unwrap();
+    assert_eq!(decoded.as_raw(), noise.as_raw());
+
+    // An edit, then an incremental save: the image is still in the new file.
+    let pid = pages::page_id(&open.doc, 0).unwrap();
+    edit::place_text(&mut open.doc, pid, "After", &FontChoice::Standard { name: "Helvetica".into() }, 12.0, [0.0; 3], (72.0, 700.0), 0.0, 0.0, 1.0, false).unwrap();
+    let inc = store::incremental_bytes(open.base.as_ref().unwrap(), &open.doc).unwrap();
+    let again = Document::load_mem(&inc).unwrap();
+    assert_eq!(images::decode(&again, image_id).unwrap().as_raw(), noise.as_raw());
+    // A full save writes every body, and the marker never reaches a file.
+    let mut out = open.doc.clone();
+    let (full, _) = store::full_bytes(&mut out, &Protection::None, &None, false).unwrap();
+    assert!(!full.windows(7).any(|w| w == b"InqLazy"));
+    let reread = Document::load_mem(&full).unwrap();
+    let id = reread.objects.iter().find(|(_, o)| matches!(o, Object::Stream(s) if s.dict.get(b"Subtype").ok().and_then(|n| n.as_name().ok()) == Some(b"Image"))).unwrap().0;
+    assert_eq!(images::decode(&reread, *id).unwrap().as_raw(), noise.as_raw());
+    // Rendering bytes have the body too, and the document stays lazy afterwards.
+    let render = crate::history::Render::full(&mut open.doc, 1).unwrap();
+    assert!(!render.bytes.windows(7).any(|w| w == b"InqLazy"));
+    assert!(crate::lazy::is_lazy(open.doc.get_object(image_id).unwrap()));
+    assert_eq!(images::decode(&Document::load_mem(&render.bytes).unwrap(), image_id).unwrap().as_raw(), noise.as_raw());
+}
+
+#[test]
+fn validation_data_is_appended_and_found() {
+    let mut doc = doc_with(&[&["Signed earlier"]]);
+    let (bytes, _) = store::full_bytes(&mut doc, &Protection::None, &None, false).unwrap();
+    assert!(!sign::has_validation_data(&Document::load_mem(&bytes).unwrap()));
+    // Two placeholder certificates and a revocation list (the store does not parse them).
+    let data = sign::Validation { certs: vec![vec![0x30, 0x03, 0x02, 0x01, 0x01], vec![0x30, 0x03, 0x02, 0x01, 0x02]], crls: vec![vec![0x30, 0x00]], missing: vec![] };
+    let out = sign::add_validation_data(bytes.clone(), &data).unwrap();
+    // Appended: the signed bytes are untouched.
+    assert!(out.starts_with(&bytes) && out.len() > bytes.len());
+    let read = Document::load_mem(&out).unwrap();
+    assert!(sign::has_validation_data(&read));
+    let dss = read.catalog().unwrap().get(b"DSS").unwrap().as_reference().unwrap();
+    let dss = read.get_dictionary(dss).unwrap();
+    assert_eq!(dss.get(b"Certs").unwrap().as_array().unwrap().len(), 2);
+    assert_eq!(dss.get(b"CRLs").unwrap().as_array().unwrap().len(), 1);
+    // A second round adds to the store instead of replacing it.
+    let more = sign::add_validation_data(out, &sign::Validation { certs: vec![vec![0x30, 0x00]], ..Default::default() }).unwrap();
+    let read = Document::load_mem(&more).unwrap();
+    let dss = read.get_dictionary(read.catalog().unwrap().get(b"DSS").unwrap().as_reference().unwrap()).unwrap();
+    assert_eq!(dss.get(b"Certs").unwrap().as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn a_drawn_signature_goes_into_the_appearance() {
+    let mut doc = doc_with(&[&["Sign here"]]);
+    let ink = vec![vec![[10.0, 40.0], [30.0, 10.0], [50.0, 40.0]], vec![[60.0, 20.0]]];
+    let opts = sign::SignOptions { rect: Some([300.0, 100.0, 500.0, 160.0]), ink, ..Default::default() };
+    sign::add_signature(&mut doc, &opts, "Ann Example", &crate::annots::pdf_date()).unwrap();
+    let ap = doc
+        .objects
+        .values()
+        .filter_map(|o| o.as_stream().ok())
+        .filter(|s| s.dict.get(b"Subtype").ok().and_then(|n| n.as_name().ok()) == Some(b"Form"))
+        .map(|s| String::from_utf8_lossy(&s.decompressed_content().unwrap_or_else(|_| s.content.clone())).to_string())
+        .find(|c| c.contains("Ann Example"))
+        .expect("the visible signature");
+    // Two strokes, drawn in the left half; the name in the right.
+    assert_eq!(ap.matches("l S\n").count(), 2, "{ap}");
+    let first: Vec<f32> = ap.split(" m ").next().unwrap().split_whitespace().rev().take(2).filter_map(|v| v.parse().ok()).collect();
+    assert!(first[1] < 100.0, "the drawing is on the left: {first:?}");
+    let td = ap.split("Td").next().unwrap().split_whitespace().rev().take(2).filter_map(|v| v.parse::<f32>().ok()).collect::<Vec<_>>();
+    assert!(td[1] >= 100.0, "the words are on the right: {td:?}");
+}
+
+#[cfg(windows)]
+#[test]
+#[ignore]
+fn gathers_validation_data_for_a_timestamped_signature() {
+    let dir = temp_dir("ltv");
+    let pfx = dir.join("id.pfx").to_string_lossy().to_string();
+    sign::create_identity(&sign::NewIdentity { name: "Inq LTV Test".into(), email: String::new(), organisation: String::new(), country: String::new(), years: 1, path: pfx.clone(), password: "test".into() }).unwrap();
+    let id = sign::IdentityRef::File { path: pfx, password: "test".into() };
+    let doc = doc_with(&[&["Keep me checkable"]]);
+    let mut value = Vec::new();
+    let signed = sign::sign_with(&id, |who, signer| {
+        let mut out = doc.clone();
+        sign::add_signature(&mut out, &sign::SignOptions::default(), &who.name, &crate::annots::pdf_date())?;
+        let bytes = store::full_bytes(&mut out, &Protection::None, &None, false)?.0;
+        sign::finish(bytes, |a, b| {
+            let cms = sign::timestamp(signer(a, b)?, "http://timestamp.digicert.com")?;
+            value = cms.clone();
+            Ok(cms)
+        })
+    })
+    .unwrap();
+    let data = sign::validation_data(&value);
+    println!("{} certificates, {} revocation lists, missing: {:?}", data.certs.len(), data.crls.len(), data.missing);
+    // The self-signed signer, and the timestamp authority's chain with at least one revocation list.
+    assert!(data.certs.len() >= 3, "{}", data.certs.len());
+    assert!(!data.crls.is_empty());
+    let out = sign::add_validation_data(signed, &data).unwrap();
+    let read = Document::load_mem(&out).unwrap();
+    let list = sign::list(&read, Some(&out));
+    assert_eq!(list[0].intact, Some(true), "{}", list[0].problem);
+    assert!(list[0].ltv && list[0].timestamped);
+    let _ = std::fs::remove_dir_all(dir);
+}

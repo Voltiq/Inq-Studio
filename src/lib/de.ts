@@ -667,6 +667,18 @@ export const de: Record<string, string> = {
   "Signing saves the document (PAdES, SHA-256). Changes made afterwards are appended and show up as such when the signature is checked.":
     "Beim Signieren wird das Dokument gespeichert (PAdES, SHA-256). Spätere Änderungen werden angehängt und bei der Prüfung der Signatur als solche angezeigt.",
 
+  "Draw your signature here": "Hier unterschreiben",
+  "Drawn on the page": "Auf der Seite gezogen",
+  "Draw again…": "Neu ziehen…",
+  "Draw the box…": "Feld ziehen…",
+  "A box on page {0}.": "Ein Feld auf Seite {0}.",
+  "Drag out the box where the signature goes, on any page.": "Ziehen Sie auf einer beliebigen Seite das Feld auf, in dem die Signatur stehen soll.",
+  "Handwritten signature (optional)": "Handschriftliche Unterschrift (optional)",
+  "Clear": "Löschen",
+  "Add long-term validation data": "Daten zur Langzeitprüfung hinzufügen",
+  "Embeds the certificates and their revocation lists, fetched from the issuers, so the signature can still be checked after the certificate expires. Needs an internet connection.": "Bettet die Zertifikate und ihre Sperrlisten ein, abgerufen bei den Ausstellern, damit die Signatur auch nach Ablauf des Zertifikats prüfbar bleibt. Braucht eine Internetverbindung.",
+  "long-term validation data embedded": "Daten zur Langzeitprüfung eingebettet",
+  "Drag out the box where the signature goes. Esc cancels.": "Ziehen Sie das Feld für die Signatur auf. Esc bricht ab.",
   "timestamped by an authority": "Zeitstempel eines Zeitstempeldienstes",
   "time from the signer's clock": "Zeit von der Uhr des Unterzeichners",
   "signed": "signiert",
@@ -845,6 +857,452 @@ export const de: Record<string, string> = {
   "things": "Punkte",
 
   // ----- From the engine: history, notices and errors (see `te` in i18n.ts) -----
+  "{0} annotations":
+    "{0} Anmerkungen",
+  "{0} characters":
+    "{0} Zeichen",
+  "{0} drawings":
+    "{0} Zeichnungen",
+  "{0} images":
+    "{0} Bilder",
+  "parts of {0} images":
+    "Teile von {0} Bildern",
+  "{0} came from {1} installed on this computer, because the embedded subset of {2} lacks {3}.":
+    "{0} stammen aus der auf diesem Computer installierten {1}, weil der eingebetteten Teilmenge von {2} {3} fehlt.",
+  "{0} cannot draw {1}. Pick an installed font instead.":
+    "{0} kann {1} nicht darstellen. Wählen Sie stattdessen eine installierte Schrift.",
+  "{0} has no glyphs for {1}":
+    "{0} hat keine Glyphen für {1}",
+  "{0} is not available for {1}, so {2} set in {3}; everything else keeps its font.":
+    "{0} hat {1} nicht; diese Zeichen werden in {3} gesetzt, alles andere behält seine Schrift.",
+  "{0} is read-only.":
+    "{0} ist schreibgeschützt.",
+  "{0} of {1} figure{2} without alternative text.":
+    "{0} von {1} Abbildungen ohne Alternativtext.",
+  "A PDF needs at least one page.":
+    "Ein PDF braucht mindestens eine Seite.",
+  "A key could not be created":
+    "Ein Schlüssel konnte nicht erzeugt werden",
+  "A language is written like en, en-GB or de-CH.":
+    "Eine Sprache wird wie en, en-GB oder de-CH geschrieben.",
+  "A polygon needs at least three points.":
+    "Ein Vieleck braucht mindestens drei Punkte.",
+  "Added an sRGB output intent, so device colours have a defined meaning.":
+    "Eine sRGB-Ausgabebedingung hinzugefügt, damit Gerätefarben eine feste Bedeutung haben.",
+  "Added {0} glyph{1} to {2} from its embedded font program.":
+    "{0} Glyphe(n) aus dem eingebetteten Schriftprogramm zu {2} hinzugefügt.",
+  "Added {0} of searchable text on {1}.":
+    "{0} durchsuchbaren Text auf {1} hinzugefügt.",
+  "Annotations of a kind archives do not allow (sound, movie, 3D, screen …).":
+    "Anmerkungen einer Art, die Archive nicht erlauben (Ton, Film, 3D, Bildschirm …).",
+  "Bad font key":
+    "Ungültiger Schriftschlüssel",
+  "Bad height":
+    "Ungültige Höhe",
+  "Bad width":
+    "Ungültige Breite",
+  "Both RGB and CMYK device colours are used; one output intent can describe only one of them.":
+    "Es werden RGB- und CMYK-Gerätefarben verwendet; eine Ausgabebedingung kann nur eine davon beschreiben.",
+  "CMYK colours need a CMYK output profile, which Inq Studio does not supply.":
+    "CMYK-Farben brauchen ein CMYK-Ausgabeprofil, das Inq Studio nicht mitbringt.",
+  "Change font of {0}":
+    "Schrift von {0} ändern",
+  "Choose where to save the signed document.":
+    "Wählen Sie, wohin das signierte Dokument gespeichert werden soll.",
+  "Click where the note should go.":
+    "Dorthin klicken, wo die Notiz stehen soll.",
+  "Convert to {0}":
+    "In {0} umwandeln",
+  "Crop {0}":
+    "{0} zuschneiden",
+  "Drag out an area first.":
+    "Ziehen Sie zuerst einen Bereich auf.",
+  "Draw a stroke first.":
+    "Zeichnen Sie zuerst einen Strich.",
+  "Edit {0}":
+    "{0} bearbeiten",
+  "Embedded CMap":
+    "Eingebettete CMap",
+  "Embedded font has no descendant":
+    "Die eingebettete Schrift hat keine Nachfolgeschrift",
+  "Embedded {0} from the fonts installed on this computer.":
+    "{0} aus den auf diesem Computer installierten Schriften eingebettet.",
+  "Enter a password to open the document, a permissions password, or both.":
+    "Geben Sie ein Kennwort zum Öffnen, ein Berechtigungskennwort oder beides ein.",
+  "Enter the name the signature should show.":
+    "Geben Sie den Namen ein, den die Signatur zeigen soll.",
+  "Expected binary data.":
+    "Binärdaten erwartet.",
+  "Flattened {0} item{1}.":
+    "{0} Element(e) eingebettet.",
+  "Font descriptors list their glyphs (CIDSet / CharSet); the lists are optional and must be exact when present.":
+    "Schriftbeschreibungen listen ihre Glyphen auf (CIDSet / CharSet); die Listen sind optional und müssen, wenn vorhanden, genau stimmen.",
+  "Form fields are changed by filling them in.":
+    "Formularfelder ändert man, indem man sie ausfüllt.",
+  "Gave the file an identifier.":
+    "Der Datei eine Kennung gegeben.",
+  "Give the link a web address or a page.":
+    "Geben Sie dem Link eine Webadresse oder eine Seite.",
+  "Graphics states use transfer functions.":
+    "Grafikzustände verwenden Transferfunktionen.",
+  "Images ask the reader to smooth them (Interpolate).":
+    "Bilder bitten das Anzeigeprogramm, sie zu glätten (Interpolate).",
+  "Images have alternate versions or OPI information.":
+    "Bilder haben Alternativversionen oder OPI-Angaben.",
+  "Images in the {0} colour space are not supported yet.":
+    "Bilder im Farbraum {0} werden noch nicht unterstützt.",
+  "Incremental save failed: {0}":
+    "Das angehängte Speichern ist fehlgeschlagen: {0}",
+  "Inline images cannot be extracted yet.":
+    "Eingebettete Inline-Bilder lassen sich noch nicht extrahieren.",
+  "Insert pages from {0}":
+    "Seiten aus {0} einfügen",
+  "Inserted {0} page{1}.":
+    "{0} Seite(n) eingefügt.",
+  "Internal error":
+    "Interner Fehler",
+  "Internal error: store poisoned":
+    "Interner Fehler: Der Dokumentspeicher ist beschädigt",
+  "Internal error: {0}":
+    "Interner Fehler: {0}",
+  "Invisible text: usually the OCR layer of a scanned page.":
+    "Unsichtbarer Text: meist die OCR-Ebene einer gescannten Seite.",
+  "JPEG 2000 images are not part of PDF 1.4.":
+    "JPEG-2000-Bilder gehören nicht zu PDF 1.4.",
+  "Mark an area to redact first.":
+    "Markieren Sie zuerst einen Bereich zum Schwärzen.",
+  "Missing {0}":
+    "{0} fehlt",
+  "Move {0}":
+    "{0} verschieben",
+  "No font on this computer can draw {0}. Install a font that has these characters.":
+    "Keine Schrift auf diesem Computer kann {0} darstellen. Installieren Sie eine Schrift mit diesen Zeichen.",
+  "No rendering bytes":
+    "Keine Darstellungsdaten",
+  "No such page":
+    "Diese Seite gibt es nicht",
+  "Nothing was found under the marked areas; they were covered.":
+    "Unter den markierten Bereichen wurde nichts gefunden; sie wurden abgedeckt.",
+  "OCR languages are installed through Windows.":
+    "OCR-Sprachen werden über Windows installiert.",
+  "OCR uses the recogniser built into Windows.":
+    "OCR verwendet die in Windows eingebaute Texterkennung.",
+  "Objects carry additional actions that run on events.":
+    "Objekte tragen Zusatzaktionen, die bei Ereignissen ablaufen.",
+  "One character":
+    "Ein Zeichen",
+  "Page {0} does not exist.":
+    "Seite {0} gibt es nicht.",
+  "Pages must be between 0.5 and 200 inches on each side.":
+    "Seiten müssen auf jeder Seite zwischen 0,5 und 200 Zoll messen.",
+  "Part of a reusable element drawn {0} times on this page; edits change every copy.":
+    "Teil eines wiederverwendeten Elements, das {0}-mal auf dieser Seite gezeichnet wird; Änderungen betreffen jede Kopie.",
+  "Protect the digital ID with a password of at least four characters.":
+    "Schützen Sie die digitale ID mit einem Kennwort aus mindestens vier Zeichen.",
+  "Recognise text on {0}":
+    "Text auf {0} erkennen",
+  "Recognition failed":
+    "Die Erkennung ist fehlgeschlagen",
+  "Recognition failed: {0}":
+    "Die Erkennung ist fehlgeschlagen: {0}",
+  "Recolour {0}":
+    "{0} umfärben",
+  "Recompressed {0} LZW stream{1}.":
+    "{0} LZW-Datenstrom/-ströme neu komprimiert.",
+  "Redact {0} area{1}":
+    "{0} Bereich(e) schwärzen",
+  "Remove the password protection before signing; a protected document cannot be signed here yet.":
+    "Entfernen Sie vor dem Signieren den Kennwortschutz; ein geschütztes Dokument lässt sich hier noch nicht signieren.",
+  "Removed optional glyph lists from font descriptors.":
+    "Optionale Glyphenlisten aus Schriftbeschreibungen entfernt.",
+  "Removed the XFA layer and the request to redraw form fields.":
+    "Die XFA-Ebene und die Bitte, Formularfelder neu zu zeichnen, entfernt.",
+  "Removed the password protection.":
+    "Den Kennwortschutz entfernt.",
+  "Removed transfer functions from graphics states.":
+    "Transferfunktionen aus Grafikzuständen entfernt.",
+  "Removed {0} from the file. Save to make it permanent.":
+    "{0} aus der Datei entfernt. Speichern Sie, um es dauerhaft zu machen.",
+  "Removed {0} script{1} and reader-dependent action{2}.":
+    "{0} Skript(e) und programmabhängige Aktion(en) entfernt.",
+  "Resize {0}":
+    "Größe von {0} ändern",
+  "Rotate {0}":
+    "{0} drehen",
+  "Save the document first: a signature is checked against the file.":
+    "Speichern Sie das Dokument zuerst: Eine Signatur wird gegen die Datei geprüft.",
+  "Saving failed: {0}":
+    "Speichern fehlgeschlagen: {0}",
+  "Saving failed: {0}. Is the file open in another program?":
+    "Speichern fehlgeschlagen: {0}. Ist die Datei in einem anderen Programm geöffnet?",
+  "Saving the image failed: {0}":
+    "Das Bild konnte nicht gespeichert werden: {0}",
+  "Saving {0} failed: {1}":
+    "{0} konnte nicht gespeichert werden: {1}",
+  "Select at least one page to extract.":
+    "Wählen Sie mindestens eine Seite zum Extrahieren.",
+  "Select some text to mark up first.":
+    "Wählen Sie zuerst Text zum Markieren aus.",
+  "Set {0} annotation{1} to print and show as on screen.":
+    "{0} Anmerkung(en) so eingestellt, dass sie gedruckt und wie am Bildschirm angezeigt werden.",
+  "Signature fields are signed, not filled in.":
+    "Signaturfelder werden signiert, nicht ausgefüllt.",
+  "Signatures of the kind {0} cannot be checked yet.":
+    "Signaturen der Art {0} lassen sich noch nicht prüfen.",
+  "Signatures use the certificate services built into Windows.":
+    "Signaturen verwenden die in Windows eingebauten Zertifikatsdienste.",
+  "Some characters":
+    "Einige Zeichen",
+  "Stream data is kept in external files.":
+    "Datenströme liegen in externen Dateien.",
+  "Streams use LZW compression, which archives must not.":
+    "Datenströme verwenden LZW-Kompression, die Archive nicht verwenden dürfen.",
+  "Subsetting failed: {0}":
+    "Das Erstellen der Teilmenge ist fehlgeschlagen: {0}",
+  "That PDF is password protected. Open it, save an unprotected copy, and insert that.":
+    "Dieses PDF ist kennwortgeschützt. Öffnen Sie es, speichern Sie eine ungeschützte Kopie und fügen Sie diese ein.",
+  "That annotation could not be read.":
+    "Diese Anmerkung konnte nicht gelesen werden.",
+  "That annotation no longer exists.":
+    "Diese Anmerkung gibt es nicht mehr.",
+  "That certificate is no longer in the Windows certificate store.":
+    "Dieses Zertifikat ist nicht mehr im Windows-Zertifikatspeicher.",
+  "That element cannot be changed: it has no object of its own.":
+    "Dieses Element lässt sich nicht ändern: Es hat kein eigenes Objekt.",
+  "That element is no longer in the document.":
+    "Dieses Element ist nicht mehr im Dokument.",
+  "That file is not a PNG or JPEG image.":
+    "Diese Datei ist kein PNG- oder JPEG-Bild.",
+  "That font is not in this document.":
+    "Diese Schrift ist nicht in diesem Dokument.",
+  "That image is no longer on the page.":
+    "Dieses Bild ist nicht mehr auf der Seite.",
+  "That is not a language tag.":
+    "Das ist keine Sprachkennung.",
+  "That language is not known to Windows":
+    "Diese Sprache kennt Windows nicht",
+  "That language is not known to Windows: {0}":
+    "Diese Sprache kennt Windows nicht: {0}",
+  "That object is not a structure element.":
+    "Dieses Objekt ist kein Strukturelement.",
+  "The JPEG could not be decoded: {0}":
+    "Das JPEG konnte nicht dekodiert werden: {0}",
+  "The Windows certificate store could not be opened: {0}":
+    "Der Windows-Zertifikatspeicher konnte nicht geöffnet werden: {0}",
+  "The Windows key store could not be opened":
+    "Der Windows-Schlüsselspeicher konnte nicht geöffnet werden",
+  "The XMP metadata is compressed; it must be readable as plain text.":
+    "Die XMP-Metadaten sind komprimiert; sie müssen als reiner Text lesbar sein.",
+  "The certificate could not be created: {0}":
+    "Das Zertifikat konnte nicht erstellt werden: {0}",
+  "The certificate could not be hashed.":
+    "Für das Zertifikat konnte kein Hashwert gebildet werden.",
+  "The certificate has been revoked by its issuer.":
+    "Das Zertifikat wurde von seinem Aussteller widerrufen.",
+  "The certificates in the signature could not be read.":
+    "Die Zertifikate in der Signatur konnten nicht gelesen werden.",
+  "The crop area is too small.":
+    "Der Zuschnittbereich ist zu klein.",
+  "The digital ID could not be packed":
+    "Die digitale ID konnte nicht verpackt werden",
+  "The digital ID could not be saved: {0}":
+    "Die digitale ID konnte nicht gespeichert werden: {0}",
+  "The document could not be encrypted again: {0}":
+    "Das Dokument konnte nicht erneut verschlüsselt werden: {0}",
+  "The document could not be encrypted: {0}":
+    "Das Dokument konnte nicht verschlüsselt werden: {0}",
+  "The document embeds PostScript or reference XObjects.":
+    "Das Dokument bettet PostScript oder Referenz-XObjects ein.",
+  "The document has file attachments, which PDF/A-1 does not allow.":
+    "Das Dokument hat Dateianhänge, die PDF/A-1 nicht erlaubt.",
+  "The document has file attachments; PDF/A-2 allows only PDF/A files as attachments (PDF/A-3 allows any).":
+    "Das Dokument hat Dateianhänge; PDF/A-2 erlaubt nur PDF/A-Dateien als Anhänge (PDF/A-3 erlaubt jede).",
+  "The document has layers (optional content), which PDF/A-1 does not allow.":
+    "Das Dokument hat Ebenen (optionale Inhalte), die PDF/A-1 nicht erlaubt.",
+  "The document has tags but does not say so (MarkInfo is missing), so some readers ignore them.":
+    "Das Dokument hat Tags, sagt es aber nicht (MarkInfo fehlt); manche Programme ignorieren sie daher.",
+  "The document is too large to sign in one piece.":
+    "Das Dokument ist zu groß, um es in einem Stück zu signieren.",
+  "The document uses transparency, which PDF/A-1 does not allow. PDF/A-2 does.":
+    "Das Dokument verwendet Transparenz, die PDF/A-1 nicht erlaubt. PDF/A-2 erlaubt sie.",
+  "The field has no rectangle.":
+    "Das Feld hat kein Rechteck.",
+  "The file could not be opened as a digital ID: {0}":
+    "Die Datei konnte nicht als digitale ID geöffnet werden: {0}",
+  "The file could not be read: {0}":
+    "Die Datei konnte nicht gelesen werden: {0}",
+  "The file could not be saved: {0}":
+    "Die Datei konnte nicht gespeichert werden: {0}",
+  "The file holds no certificate with a private key.":
+    "Die Datei enthält kein Zertifikat mit privatem Schlüssel.",
+  "The file says it is PDF {0}; {1} is based on PDF {2}.":
+    "Die Datei gibt PDF {0} an; {1} beruht auf PDF {2}.",
+  "The font this text uses is missing from the page resources.":
+    "Die Schrift dieses Textes fehlt in den Seitenressourcen.",
+  "The form asks the reader to draw the fields (NeedAppearances).":
+    "Das Formular bittet das Anzeigeprogramm, die Felder zu zeichnen (NeedAppearances).",
+  "The form has an XFA layer.":
+    "Das Formular hat eine XFA-Ebene.",
+  "The image could not be decoded: {0}":
+    "Das Bild konnte nicht dekodiert werden: {0}",
+  "The image could not be found in the page content.":
+    "Das Bild wurde im Seiteninhalt nicht gefunden.",
+  "The image could not be re-encoded: {0}":
+    "Das Bild konnte nicht neu kodiert werden: {0}",
+  "The image could not be read: {0}":
+    "Das Bild konnte nicht gelesen werden: {0}",
+  "The image data could not be decompressed: {0}":
+    "Die Bilddaten konnten nicht entpackt werden: {0}",
+  "The image data is shorter than its size says.":
+    "Die Bilddaten sind kürzer, als ihre Größe angibt.",
+  "The image is drawn with a degenerate transform.":
+    "Das Bild wird mit einer entarteten Transformation gezeichnet.",
+  "The image size is not usable.":
+    "Die Bildgröße ist nicht verwendbar.",
+  "The image would be too small.":
+    "Das Bild wäre zu klein.",
+  "The installation was cancelled or not allowed. It needs administrator rights.":
+    "Die Installation wurde abgebrochen oder nicht erlaubt. Sie braucht Administratorrechte.",
+  "The log is not available.":
+    "Das Protokoll ist nicht verfügbar.",
+  "The metadata does not say the document is {0}.":
+    "Die Metadaten geben nicht an, dass das Dokument {0} ist.",
+  "The metadata says {0}, not {1}.":
+    "Die Metadaten geben {0} an, nicht {1}.",
+  "The name could not be used":
+    "Der Name konnte nicht verwendet werden",
+  "The new page order is not a rearrangement of the pages.":
+    "Die neue Seitenreihenfolge ist keine Umordnung der Seiten.",
+  "The page content could not be read: {0}":
+    "Der Seiteninhalt konnte nicht gelesen werden: {0}",
+  "The page image could not be handed to Windows":
+    "Das Seitenbild konnte nicht an Windows übergeben werden",
+  "The page image could not be handed to Windows: {0}":
+    "Das Seitenbild konnte nicht an Windows übergeben werden: {0}",
+  "The page image is larger than Windows OCR accepts ({0} pixels a side).":
+    "Das Seitenbild ist größer, als Windows-OCR annimmt ({0} Pixel je Seite).",
+  "The page image is not the size it says.":
+    "Das Seitenbild hat nicht die angegebene Größe.",
+  "The paragraph now runs over {0} lines instead of {1}.":
+    "Der Absatz läuft jetzt über {0} statt {1} Zeilen.",
+  "The private key of that certificate is not available on this computer.":
+    "Der private Schlüssel dieses Zertifikats ist auf diesem Computer nicht verfügbar.",
+  "The protection could not be set up: {0}":
+    "Der Schutz konnte nicht eingerichtet werden: {0}",
+  "The repaired background could not be read.":
+    "Der reparierte Hintergrund konnte nicht gelesen werden.",
+  "The serialised document has no cross-reference pointer.":
+    "Das geschriebene Dokument hat keinen Querverweis-Zeiger.",
+  "The signature could not be placed in the saved file.":
+    "Die Signatur konnte nicht in die gespeicherte Datei gesetzt werden.",
+  "The signature does not identify its signer.":
+    "Die Signatur nennt ihren Unterzeichner nicht.",
+  "The signature does not say which bytes it covers.":
+    "Die Signatur gibt nicht an, welche Bytes sie abdeckt.",
+  "The signature is larger than the room reserved for it ({0} bytes).":
+    "Die Signatur ist größer als der für sie reservierte Platz ({0} Bytes).",
+  "The signature value could not be read.":
+    "Der Signaturwert konnte nicht gelesen werden.",
+  "The signature value is empty or damaged.":
+    "Der Signaturwert ist leer oder beschädigt.",
+  "The signature value is not a valid CMS message.":
+    "Der Signaturwert ist keine gültige CMS-Nachricht.",
+  "The signed byte range does not fit the file.":
+    "Der signierte Bytebereich passt nicht zur Datei.",
+  "The signed range could not be placed in the saved file.":
+    "Der signierte Bereich konnte nicht in die gespeicherte Datei gesetzt werden.",
+  "The signed range does not fit.":
+    "Der signierte Bereich passt nicht.",
+  "The signed range is malformed.":
+    "Der signierte Bereich ist fehlerhaft.",
+  "The signer's certificate is not included in the signature.":
+    "Das Zertifikat des Unterzeichners ist nicht in der Signatur enthalten.",
+  "The system gave no random numbers: {0}":
+    "Das System lieferte keine Zufallszahlen: {0}",
+  "The text could not be saved: {0}":
+    "Der Text konnte nicht gespeichert werden: {0}",
+  "The text is drawn with a degenerate transform.":
+    "Der Text wird mit einer entarteten Transformation gezeichnet.",
+  "The timestamp could not be stored in the signature: {0}":
+    "Der Zeitstempel konnte nicht in der Signatur gespeichert werden: {0}",
+  "The timestamp server address must start with http:// or https://.":
+    "Die Adresse des Zeitstempelservers muss mit http:// oder https:// beginnen.",
+  "The timestamp server did not give a timestamp ({0}). Check the address in Settings, or clear it to sign without one.":
+    "Der Zeitstempelserver hat keinen Zeitstempel geliefert ({0}). Prüfen Sie die Adresse in den Einstellungen oder leeren Sie sie, um ohne zu signieren.",
+  "The timestamp server gave an empty answer.":
+    "Der Zeitstempelserver gab eine leere Antwort.",
+  "The timestamped signature could not be written.":
+    "Die Signatur mit Zeitstempel konnte nicht geschrieben werden.",
+  "There is no empty signature field named {0}.":
+    "Es gibt kein leeres Signaturfeld namens {0}.",
+  "There is no field called {0}.":
+    "Es gibt kein Feld namens {0}.",
+  "There is no text to add.":
+    "Es gibt keinen Text zum Hinzufügen.",
+  "This document is signed already but has no file to append to. Save it first.":
+    "Dieses Dokument ist bereits signiert, hat aber keine Datei zum Anhängen. Speichern Sie es zuerst.",
+  "This field cannot be changed.":
+    "Dieses Feld lässt sich nicht ändern.",
+  "This file could not be opened as a PDF: {0}":
+    "Diese Datei konnte nicht als PDF geöffnet werden: {0}",
+  "This font is stored inline and cannot be extended":
+    "Diese Schrift ist direkt eingebettet und lässt sich nicht erweitern",
+  "This font is stored inside the page and cannot be reused.":
+    "Diese Schrift ist in der Seite gespeichert und lässt sich nicht wiederverwenden.",
+  "This kind of field cannot be filled in yet.":
+    "Diese Art von Feld lässt sich noch nicht ausfüllen.",
+  "This line no longer exists. Refresh and try again.":
+    "Diese Zeile gibt es nicht mehr. Aktualisieren Sie und versuchen Sie es erneut.",
+  "This paragraph no longer exists. Refresh and try again.":
+    "Diesen Absatz gibt es nicht mehr. Aktualisieren Sie und versuchen Sie es erneut.",
+  "This text cannot be edited.":
+    "Dieser Text lässt sich nicht bearbeiten.",
+  "Those rendering bytes are gone.":
+    "Diese Darstellungsdaten sind nicht mehr vorhanden.",
+  "Turned off image smoothing hints and removed alternate images.":
+    "Glättungshinweise für Bilder ausgeschaltet und Alternativbilder entfernt.",
+  "Type 3 font":
+    "Type-3-Schrift",
+  "Type 3 fonts are drawn with PDF operators and cannot be edited yet.":
+    "Type-3-Schriften werden mit PDF-Operatoren gezeichnet und lassen sich noch nicht bearbeiten.",
+  "Uncrop {0}":
+    "Zuschnitt von {0} entfernen",
+  "Unknown annotation kind: {0}":
+    "Unbekannte Art von Anmerkung: {0}",
+  "Unnamed font":
+    "Unbenannte Schrift",
+  "Windows OCR is not available":
+    "Windows-OCR ist nicht verfügbar",
+  "Windows OCR is not available: {0}":
+    "Windows-OCR ist nicht verfügbar: {0}",
+  "Windows PowerShell could not be started: {0}":
+    "Windows PowerShell konnte nicht gestartet werden: {0}",
+  "Windows could not build a certificate chain.":
+    "Windows konnte keine Zertifikatskette bilden.",
+  "Windows could not hash the signed content.":
+    "Windows konnte keinen Hashwert des signierten Inhalts bilden.",
+  "Windows could not read the new signature.":
+    "Windows konnte die neue Signatur nicht lesen.",
+  "Windows could not read the new signature: {0}":
+    "Windows konnte die neue Signatur nicht lesen: {0}",
+  "Windows could not read the signature.":
+    "Windows konnte die Signatur nicht lesen.",
+  "Windows could not sign: {0}":
+    "Windows konnte nicht signieren: {0}",
+  "Windows did not install the language. It needs administrator rights and a connection to Windows Update; on a managed computer the administrator may have to add it.":
+    "Windows hat die Sprache nicht installiert. Das braucht Administratorrechte und eine Verbindung zu Windows Update; auf einem verwalteten Computer muss sie womöglich der Administrator hinzufügen.",
+  "Windows has no OCR language pack for your languages. Add one under Settings › Time & language › Language & region.":
+    "Windows hat kein OCR-Sprachpaket für Ihre Sprachen. Fügen Sie eines hinzu unter Einstellungen › Zeit und Sprache › Sprache und Region.",
+  "Windows has no OCR language pack for {0}. Add it under Settings › Time & language › Language & region.":
+    "Windows hat kein OCR-Sprachpaket für {0}. Fügen Sie es hinzu unter Einstellungen › Zeit und Sprache › Sprache und Region.",
+  "Windows has no OCR language pack installed.":
+    "In Windows ist kein OCR-Sprachpaket installiert.",
+  "Windows reports a problem with the certificate chain (status 0x{0}).":
+    "Windows meldet ein Problem mit der Zertifikatskette (Status 0x{0}).",
+  "Without an open password, restrict at least one permission; otherwise the protection does nothing.":
+    "Ohne Kennwort zum Öffnen schränken Sie mindestens eine Berechtigung ein; sonst bewirkt der Schutz nichts.",
+  "Wrote XMP metadata that identifies the document as {0}.":
+    "XMP-Metadaten geschrieben, die das Dokument als {0} ausweisen.",
   "Delete line": "Zeile löschen",
   "Delete {0} lines": "{0} Zeilen löschen",
   "Edit text {0}": "Text bearbeiten {0}",

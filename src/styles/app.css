@@ -2643,3 +2643,64 @@ select.field-widget option {
 .snap-guide {
   transition: none;
 }
+
+/* ----- Visible signature: drawing the box and the signature ----- */
+
+.pick-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  cursor: crosshair;
+  background: color-mix(in oklab, var(--accent) 5%, transparent);
+  outline: 2px dashed color-mix(in oklab, var(--accent) 55%, transparent);
+  outline-offset: -2px;
+}
+
+.pick-banner {
+  position: fixed;
+  top: 2.75rem;
+  left: 50%;
+  z-index: 600;
+  transform: translateX(-50%);
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: #fff;
+  font-weight: var(--font-weight-medium);
+  box-shadow: var(--sh-2);
+  pointer-events: none;
+}
+
+.signature-pad {
+  position: relative;
+  margin-top: 6px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-md, 10px);
+  background: #fff;
+}
+
+.signature-pad canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 420 / 120;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.signature-pad-hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #8a8f99;
+  font-size: var(--font-size-small);
+  pointer-events: none;
+}
+
+.pad-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 1.75rem;
+}

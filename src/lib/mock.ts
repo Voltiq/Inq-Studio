@@ -129,6 +129,7 @@ const signature: SigInfo = {
   trust: "untrusted",
   trustDetail: "A self-signed certificate: it proves the document is unchanged, but nobody vouches for who the signer is.",
   timestamped: false,
+  ltv: false,
   problem: "",
 };
 

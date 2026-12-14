@@ -21,6 +21,7 @@ mod outline;
 mod redact;
 mod repair;
 mod interp;
+mod lazy;
 mod log;
 mod pages;
 mod store;
@@ -37,9 +38,13 @@ mod tests_v4;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        // First, so a second start hands its files over before anything else happens.
-        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+    // End-to-end tests start their own copy beside any open window, with no update check.
+    let e2e = std::env::var_os("INQ_E2E").is_some();
+    let mut builder = tauri::Builder::default();
+    if !e2e {
+        builder = builder
+            // First, so a second start hands its files over before anything else happens.
+            .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             let files: Vec<String> = args
                 .iter()
                 .skip(1)
@@ -60,7 +65,9 @@ pub fn run() {
                 let _ = app.emit("open-files", files);
             }
         }))
-        .plugin(tauri_plugin_updater::Builder::new().build())
+            .plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())

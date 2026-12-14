@@ -1,7 +1,7 @@
 {
   "name": "inq-studio",
   "private": true,
-  "version": "1.8.0",
+  "version": "1.9.0",
   "description": "A professional PDF viewer and editor that writes in the document's own fonts.",
   "license": "MIT",
   "repository": "github:Voltiq/Inq-Studio",
@@ -11,7 +11,8 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "e2e": "node e2e/run.mjs"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
@@ -35,6 +36,7 @@
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.6.0",
     "jsdom": "^31.0.0",
+    "playwright-core": "^1.66.0",
     "typescript": "~5.8.3",
     "vite": "^7.0.4",
     "vitest": "^3.2.0"

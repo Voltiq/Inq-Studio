@@ -60,6 +60,16 @@ pub struct OpenDoc {
     pub password: Option<String>,
     /// Write object streams and a cross-reference stream on full saves.
     pub compact: bool,
+    /// File bytes that large image bodies are read back from (see `lazy`), let go on close.
+    pub lazy: Vec<u32>,
+}
+
+impl Drop for OpenDoc {
+    fn drop(&mut self) {
+        for key in &self.lazy {
+            crate::lazy::forget(*key);
+        }
+    }
 }
 
 impl OpenDoc {
@@ -434,7 +444,11 @@ pub(crate) fn incremental_bytes(base: &(Arc<Vec<u8>>, Document), doc: &Document)
     let mut inc = IncrementalDocument::create_from(bytes.as_ref().clone(), prev.clone());
     for (id, obj) in &doc.objects {
         if prev.objects.get(id) != Some(obj) {
-            inc.new_document.set_object(*id, obj.clone());
+            let obj = match obj {
+                Object::Stream(s) if crate::lazy::is_lazy(obj) => Object::Stream(crate::lazy::with_body(s).into_owned()),
+                o => o.clone(),
+            };
+            inc.new_document.set_object(*id, obj);
         }
     }
     if let Ok(info) = doc.trailer.get(b"Info") {
@@ -454,13 +468,25 @@ pub(crate) fn incremental_bytes(base: &(Arc<Vec<u8>>, Document), doc: &Document)
 // ---------------------------------------------------------------------------
 
 /// A freshly read document, ready for the store.
-pub(crate) fn opened(path: PathBuf, bytes: Vec<u8>, doc: Document, password: Option<String>) -> OpenDoc {
+pub(crate) fn opened(path: PathBuf, bytes: Vec<u8>, mut doc: Document, password: Option<String>) -> OpenDoc {
     let was_encrypted = doc.encryption_state.is_some() || doc.trailer.has(b"Encrypt");
     let protection = match &doc.encryption_state {
         Some(state) => Protection::Keep(state.clone()),
         None => Protection::None,
     };
-    let base = Some((Arc::new(bytes), doc.clone()));
+    let bytes = Arc::new(bytes);
+    // Large image bodies stay in the file's bytes instead of being held again (and again in the base copy).
+    // An encrypted file's bytes hold them encrypted, so those stay in the document.
+    let mut lazy = Vec::new();
+    if !was_encrypted {
+        let key = crate::lazy::register(bytes.clone());
+        let left = crate::lazy::defer_images(&mut doc, key, &bytes);
+        if left > 0 {
+            crate::log::write("info", &format!("left {left} image bodies in the file until needed"));
+        }
+        lazy.push(key);
+    }
+    let base = Some((bytes, doc.clone()));
     OpenDoc {
         name: file_name(&path),
         path: Some(path),
@@ -477,6 +503,7 @@ pub(crate) fn opened(path: PathBuf, bytes: Vec<u8>, doc: Document, password: Opt
         protection,
         password,
         compact: false,
+        lazy,
     }
 }
 
@@ -502,7 +529,16 @@ pub async fn doc_info(store: State<'_, Store>, id: u32) -> Result<DocInfo, Strin
 fn render_of(store: &Store, d: &mut OpenDoc, generation: u64) -> Result<(), String> {
     let _ = store;
     if d.render.is_none() {
-        d.render = Some(Render::full(&mut d.doc, generation)?);
+        // Unchanged since it was opened, an unencrypted file is already what the renderer needs:
+        // no serialising before the first page shows.
+        let pristine = !d.was_encrypted && !d.dirty && d.undo.is_empty() && d.redo.is_empty();
+        d.render = match (&d.base, pristine) {
+            (Some((bytes, _)), true) => Render::from_bytes(bytes.as_ref().clone(), generation).ok(),
+            _ => None,
+        };
+        if d.render.is_none() {
+            d.render = Some(Render::full(&mut d.doc, generation)?);
+        }
     }
     Ok(())
 }
@@ -588,6 +624,8 @@ pub(crate) fn full_bytes(
     password: &Option<String>,
     compact: bool,
 ) -> Result<(Vec<u8>, Option<String>), String> {
+    // Every body back in place: compressing and writing need them.
+    crate::lazy::fill_all(out);
     out.prune_objects();
     out.compress();
     crate::pdfa::keep_metadata_plain(out);
@@ -626,7 +664,15 @@ pub(crate) fn saved(d: &mut OpenDoc, mut out: Document, bytes: Vec<u8>, password
     let protected = !matches!(d.protection, Protection::None);
     let bytes = Arc::new(bytes);
     // What was written becomes the base for the next incremental save.
-    let reread = load_bytes(&bytes, password.as_deref()).ok();
+    let mut reread = load_bytes(&bytes, password.as_deref()).ok();
+    if !protected {
+        if let Some(r) = reread.as_mut() {
+            let key = crate::lazy::register(bytes.clone());
+            crate::lazy::defer_like(&mut out, r, key, &bytes);
+            crate::lazy::defer_images(r, key, &bytes);
+            d.lazy.push(key);
+        }
+    }
     out.encryption_state = reread.as_ref().and_then(|r| r.encryption_state.clone());
     if let Some(state) = &out.encryption_state {
         d.protection = Protection::Keep(state.clone());
@@ -1045,6 +1091,7 @@ pub async fn pages_extract(store: State<'_, Store>, id: u32, pages: Vec<usize>, 
     let store = store.inner().clone();
     off_thread(move || {
         let mut out = store.with(id, |d| pages::extract(&d.doc, &pages))?;
+        crate::lazy::fill_all(&mut out);
         out.compress();
         out.save(&path).map_err(|e| format!("Saving failed: {e}"))?;
         Ok(())
@@ -1402,6 +1449,7 @@ pub async fn doc_split(store: State<'_, Store>, id: u32, ranges: Vec<Vec<usize>>
             let (a, b) = (range.iter().min().unwrap() + 1, range.iter().max().unwrap() + 1);
             let name = if a == b { format!("{base} ({:02}) p{a}.pdf", i + 1) } else { format!("{base} ({:02}) p{a}-{b}.pdf", i + 1) };
             let path = Path::new(&folder).join(name);
+            crate::lazy::fill_all(&mut part);
             part.compress();
             part.save(&path).map_err(|e| format!("Saving {} failed: {e}", path.display()))?;
             written.push(path.to_string_lossy().to_string());
