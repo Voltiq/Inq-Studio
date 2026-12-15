@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.9.1 — 2026-12-15
+
+### Changed
+- **The main window is made by the app at start-up** instead of straight from its configuration. It looks and
+  behaves as before; the change lets the end-to-end tests reach the window on GitHub's build machines too,
+  where WebView2 ignored the setting they used before.
+
+### Fixed
+- **End-to-end tests in CI**: they now run on every push on GitHub's Windows runners, and when the app cannot be
+  reached the log says why (whether it is running, its log, WebView2's command line, a screenshot).
+
 ## 1.9.0 — 2026-12-14
 
 ### Added
