@@ -15,8 +15,8 @@
  *   npm run e2e
  */
 
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execSync, spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
@@ -81,6 +81,8 @@ const child = spawn(app, [file], {
   },
   stdio: "ignore",
 });
+let exited = null;
+child.on("exit", (code) => (exited = code ?? "a signal"));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -102,7 +104,14 @@ async function until(what, check, timeout = 15000) {
 let browser;
 let page;
 async function connect() {
-  await until("the app's debugging port", async () => (await fetch(`http://127.0.0.1:${port}/json/version`)).ok, 60000);
+  await until(
+    "the app's debugging port",
+    async () => {
+      if (exited !== null) throw new Error(`the app exited with code ${exited}`);
+      return (await fetch(`http://127.0.0.1:${port}/json/version`)).ok;
+    },
+    120000,
+  );
   browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
   page = await until("the app's window", () => browser.contexts().flatMap((c) => c.pages()).find((p) => /tauri\.localhost|localhost:1420/.test(p.url())));
   await page.waitForSelector(".app", { timeout: 30000 });
@@ -252,6 +261,33 @@ test("signs with a new digital ID, adds validation data, and the signature check
 
 // ---------------------------------------------------------------------------
 
+/** When the app cannot be reached: what is known about it, for the CI log. */
+function diagnose() {
+  const say = (title, text) => console.log(`\n--- ${title}\n${String(text).trim() || "(nothing)"}`);
+  say("app process", exited === null ? `running (pid ${child.pid})` : `exited with code ${exited}`);
+  const log = join(process.env.LOCALAPPDATA ?? "", "com.voltiq.inq-studio", "logs", "inq-studio.log");
+  say(`app log (${log})`, existsSync(log) ? readFileSync(log, "utf8").split("\n").slice(-40).join("\n") : "missing");
+  const run = (cmd) => {
+    try {
+      return execSync(cmd, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 20000 });
+    } catch (e) {
+      return `${e.message}\n${e.stdout ?? ""}${e.stderr ?? ""}`;
+    }
+  };
+  say("processes", run('tasklist /FI "IMAGENAME eq inq-studio.exe" & tasklist /FI "IMAGENAME eq msedgewebview2.exe"'));
+  say(
+    "WebView2 runtime",
+    run('reg query "HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" /v pv'),
+  );
+  say("listening ports", run(`netstat -ano | findstr LISTENING | findstr ${port}`));
+  say("profile folder", existsSync(profile) ? readdirSync(profile, { recursive: true }).slice(0, 30).join("\n") : "not created");
+  // What the desktop shows: a dialog, a crash report, or nothing.
+  const shot = join(root, "e2e-failure-desktop.png").replace(/\\/g, "/");
+  run(
+    `powershell -NoProfile -Command "Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save('${shot}')"`,
+  );
+}
+
 let failed = 0;
 try {
   await connect();
@@ -269,6 +305,7 @@ try {
 } catch (e) {
   failed++;
   console.log(`  ✗ could not start or reach the app: ${e?.message ?? e}`);
+  diagnose();
 } finally {
   await browser?.close().catch(() => {});
   child.kill();

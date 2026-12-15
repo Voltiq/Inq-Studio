@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # ci/* branches: trying out a change to the build itself before it goes to main.
+    branches: [main, "ci/**"]
   pull_request:
 
 permissions:
