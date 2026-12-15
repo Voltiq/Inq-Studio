@@ -65,8 +65,8 @@ streams — real, selectable, searchable text, not a patch painted over the page
 - ~~Text inside Form XObjects is shown but not listed for editing~~ (fixed in v0.2)
 - ~~Saving a password-protected PDF writes it without the password~~ (fixed in v0.4)
 - ~~Undo keeps whole-document snapshots, and every edit re-renders from fresh bytes~~ (fixed in v0.4)
-- UI interactions are type-checked and the app was launched against a generated document; there are no
-  automated UI tests yet
+- ~~UI interactions are type-checked and the app was launched against a generated document; there are no
+  automated UI tests yet~~ (end-to-end tests since 1.9)
 
 ---
 
@@ -242,12 +242,14 @@ streams — real, selectable, searchable text, not a patch painted over the page
 
 ### Known limits of v0.4
 - **Lazy object loading is not done**: the PDF library reads every object when a file is opened. Opening a very
-  large file is as slow and as memory-hungry as before; what improved is everything after opening (moved to v1.0)
-- Signatures: no timestamp from a timestamp authority yet (PAdES B-B, not B-T) and no long-term validation
-  data; revocation is not checked online; `adbe.x509.rsa_sha1` signatures cannot be checked; certification
+  large file is as slow and as memory-hungry as before; what improved is everything after opening (large image
+  bodies stay in the file since 1.9; on-demand parsing is still open)
+- Signatures: ~~no timestamp from a timestamp authority yet (PAdES B-B, not B-T) and no long-term validation
+  data~~ (B-T in 1.0, B-LT in 1.9); revocation is not checked online; `adbe.x509.rsa_sha1` signatures cannot be checked; certification
   signatures are recognised but their permitted-changes rules are not evaluated; a protected document cannot
   be signed
-- The visible signature is placed in a page corner at a fixed size (no drawing it by hand yet)
+- ~~The visible signature is placed in a page corner at a fixed size (no drawing it by hand yet)~~ (drawn box
+  and handwritten signature in 1.9)
 - ~~No timestamp from a timestamp authority~~ (added in v1.0)
 - PDF/A: not a certified validator. Not checked: glyph widths against the font program, ICC profile contents,
   the XMP schema rules of PDF/A-1, PDF/A level a and u. Not converted: CMYK device colours (no CMYK profile is
@@ -264,7 +266,7 @@ streams — real, selectable, searchable text, not a patch painted over the page
 - The new dialogs and the compare view are type-checked and the build was launched (see below); they have not
   been clicked through by hand or by UI tests
 
-## v1.0 — Release (this build, 2026-11-11)
+## v1.0 — Release (2026-11-11)
 
 - [x] **NSIS installer** (per user, English and German), with the `.pdf` association; built by
       `npx tauri build` and by the release workflow
@@ -307,7 +309,82 @@ streams — real, selectable, searchable text, not a patch painted over the page
 
 ### Known limits of v1.0
 - The language applies when the app starts; changing it in Settings takes effect at the next start
-- The update check needs the GitHub repository `Voltiq/Inq-Studio` to exist and to have a published release;
-  before that, "Check now" reports that the check did not work
+- ~~The update check needs the GitHub repository `Voltiq/Inq-Studio` to exist and to have a published release~~
+  (published since 1.0.1)
 - The update key (`~/.tauri/inq-studio.key`) has no password. Whoever has the file can sign updates, so it
   belongs in a password manager and in the repository's Actions secrets, nowhere else
+
+---
+
+## 1.1 – 1.9.1 (2026-11-12 to 2026-12-15)
+
+Released one by one; `CHANGELOG.md` has the details. In short: onboarding tour, manual (`F1`) and own title
+bar (1.1); Save as and automatic realigning (1.2); update prompt with skip and "don't ask again" (1.3);
+Spanish and French (1.4); joining lines by dragging them together (1.5); text in pictures (1.6); snapping to
+nearby elements and resizable text boxes (1.7); repaired backgrounds and sharp recognised text (1.8);
+long-term validation, drawn signatures, every engine message translated, image bodies kept in the file, and
+end-to-end tests (1.9).
+
+---
+
+## What's left (as of 1.9.1)
+
+Everything still open, gathered from the lists above. The items marked *checked* were looked up in the code
+for 1.9.1; the others are carried over from earlier known limits and were not revisited since.
+
+### Release
+- [ ] **Code signing** of the installer: needs a code-signing certificate, which the project does not have.
+      Until then Windows SmartScreen warns on first install (*More info › Run anyway*)
+- [ ] The update key has no password; whoever has the file can sign updates
+
+### Opening very large files
+- [ ] **On-demand parsing**: the PDF library still parses every object when a file is opened (only large image
+      bodies wait in the file since 1.9). Needs a different parser front end
+
+### Signatures (checked)
+- [ ] Check revocation online when verifying (the result says "Revocation was not checked online")
+- [ ] Verify `adbe.x509.rsa_sha1` signatures
+- [ ] Evaluate the permitted-changes rules of certification signatures (they are recognised, not enforced)
+- [ ] Sign password-protected documents (today: "Remove the password protection before signing")
+
+### Encryption (checked)
+- [ ] Certificate-based encryption (open and save)
+- [ ] RC4-protected files keep RC4 when saved unchanged
+
+### Text recognition (checked)
+- [ ] Straighten skewed scans before recognising (the skew is measured, not corrected)
+- [ ] Recognition on other systems than Windows (it uses the Windows recogniser)
+
+### PDF/A
+- [ ] Not a certified validator: glyph widths against the font program, ICC profile contents, the XMP rules of
+      PDF/A-1, and levels a and u are not checked
+- [ ] Not converted: CMYK device colours (no CMYK profile supplied), transparency for PDF/A-1, fonts that are
+      neither embedded nor installed, composite fonts without a program
+- [ ] Embed font subsets instead of whole font files
+
+### Optimise (checked)
+- [ ] Recompress JPEG 2000, JBIG2 and CCITT images and one-bit scans (left as they are)
+- [ ] Subset fonts
+
+### Editing
+- [ ] A reflowed paragraph is written as a new text object at the end of the page, so clipping at its old
+      place does not carry over
+- [ ] Hyphenation when reflowing; kerning of edited text from the original `TJ` pairs instead of glyph widths
+- [ ] Bare CID-keyed CFF fonts cannot grow (the installed-font fallback is used)
+- [ ] Editing text in a form drawn several times changes every copy
+
+### Redaction, printing, links
+- [ ] Remove drawings that are only partly under a redaction box (today they stay in the file, hidden)
+- [ ] Redacting inside a form used several times removes the text from every copy
+- [ ] Print without going through page images (slow for very large documents)
+- [ ] Quad points for links on rotated pages
+
+### Compare and accessibility
+- [ ] Recognise moved text (today it shows as removed and added); compare annotations and form values
+- [ ] Create, move and retype tags (today they can be read and their texts edited); locate tagged content
+      inside reusable forms
+
+### Interface and tests
+- [ ] Apply a language change without restarting
+- [ ] Extend the end-to-end tests to forms, redaction, OCR, compare, PDF/A, optimise, page tools and the
+      updater; they cover the main editing, saving and signing flows today
