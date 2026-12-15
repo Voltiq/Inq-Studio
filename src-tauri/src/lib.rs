@@ -72,10 +72,32 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(store::Store::default())
-        .setup(|app| {
+        .setup(move |app| {
             if let Ok(dir) = app.path().app_log_dir() {
                 log::init(dir);
             }
+            // The main window is made here rather than from the configuration alone, so the end-to-end
+            // tests can ask WebView2 for a debugging port (INQ_E2E_PORT). WebView2 does not always honour
+            // WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, but it does honour the window's own arguments. They
+            // replace Tauri's defaults, which are therefore repeated.
+            let mut main = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|w| w.label == "main")
+                .cloned()
+                .ok_or("the main window is missing from the configuration")?;
+            if e2e {
+                if let Ok(port) = std::env::var("INQ_E2E_PORT") {
+                    if let Ok(port) = port.parse::<u16>() {
+                        main.additional_browser_args = Some(format!(
+                            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={port}"
+                        ));
+                    }
+                }
+            }
+            tauri::WebviewWindowBuilder::from_config(app.handle(), &main)?.build()?;
             // The window starts hidden and the page shows it once its theme is
             // applied. Show it anyway if the page never gets that far.
             let handle = app.handle().clone();

@@ -77,7 +77,8 @@ const child = spawn(app, [file], {
     ...process.env,
     INQ_E2E: "1",
     WEBVIEW2_USER_DATA_FOLDER: profile,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
+    // The app passes this on to WebView2 as --remote-debugging-port.
+    INQ_E2E_PORT: String(port),
   },
   stdio: "ignore",
 });
@@ -288,7 +289,6 @@ function diagnose() {
       `powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \\"Name='msedgewebview2.exe'\\" | Where-Object { $_.CommandLine -notlike '*--type=*' } | ForEach-Object { $_.CommandLine }"`,
     ),
   );
-  say("environment seen by the tests", `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS of the app: --remote-debugging-port=${port}`);
   say("Edge and WebView2 policies", run('reg query "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge" /s & reg query "HKCU\\SOFTWARE\\Policies\\Microsoft\\Edge" /s'));
   // What the desktop shows: a dialog, a crash report, or nothing.
   const shot = join(root, "e2e-failure-desktop.png").replace(/\\/g, "/");
