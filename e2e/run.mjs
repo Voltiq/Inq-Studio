@@ -281,6 +281,15 @@ function diagnose() {
   );
   say("listening ports", run(`netstat -ano | findstr LISTENING | findstr ${port}`));
   say("profile folder", existsSync(profile) ? readdirSync(profile, { recursive: true }).slice(0, 30).join("\n") : "not created");
+  // The browser process's own command line: whether the debugging port reached it.
+  say(
+    "WebView2 browser command line",
+    run(
+      `powershell -NoProfile -Command "Get-CimInstance Win32_Process -Filter \\"Name='msedgewebview2.exe'\\" | Where-Object { $_.CommandLine -notlike '*--type=*' } | ForEach-Object { $_.CommandLine }"`,
+    ),
+  );
+  say("environment seen by the tests", `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS of the app: --remote-debugging-port=${port}`);
+  say("Edge and WebView2 policies", run('reg query "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge" /s & reg query "HKCU\\SOFTWARE\\Policies\\Microsoft\\Edge" /s'));
   // What the desktop shows: a dialog, a crash report, or nothing.
   const shot = join(root, "e2e-failure-desktop.png").replace(/\\/g, "/");
   run(
